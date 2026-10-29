@@ -28,7 +28,7 @@ ports or devices you did not start: other sessions often own `8081` and
 ## 1. Start
 
 ```sh
-cd apps/tester-app                    # or tester-federation, tester-federation-v2, tester-expo
+cd apps/tester-app                    # or tester-federation-v2, tester-expo
 WITH_ROZENITE=true pnpm start --port 8091   # MF testers: start:hostapp / start:miniapp
 ```
 
