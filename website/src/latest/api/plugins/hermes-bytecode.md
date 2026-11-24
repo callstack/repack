@@ -83,6 +83,13 @@ Use this to specify the path to the React Native package. If not specified, the 
 
 Use this to force enable `compareBeforeEmit` Rspack/webpack's output option.
 
+### maxWorkers
+
+- Type: `number`
+- Default: number of available CPUs
+
+How many assets are compiled in parallel. Each one runs in a separate worker process, so this is also the maximum number of `hermesc` processes running at the same time.
+
 ## Example
 
 ```js title="rspack.config.cjs"
