@@ -1,5 +1,12 @@
 # @callstack/repack
 
+## 5.4.5
+
+### Patch Changes
+
+- Updated dependencies [[`bc43364`](https://github.com/callstack/repack/commit/bc43364846275a47129738d4fcf86dd18413dd6b)]:
+  - @callstack/repack-dev-server@5.4.5
+
 ## 5.4.4
 
 ### Patch Changes
