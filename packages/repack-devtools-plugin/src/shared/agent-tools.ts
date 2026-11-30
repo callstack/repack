@@ -597,7 +597,7 @@ export const repackDevToolsToolDefinitions = {
   >({
     name: 'load-remote',
     description:
-      'Load a federated module (e.g. "MiniApp/MiniAppNavigator") through the MF runtime (v2: instance.loadRemote, v1: Federated.importModule) and report the outcome. Inspect list-federation-events and list-scripts afterwards.',
+      'Load a federated module (e.g. "MiniApp/MiniAppNavigator") through the MF runtime (instance.loadRemote) and report the outcome. Inspect list-federation-events and list-scripts afterwards.',
     readOnly: false,
     inputSchema: {
       type: 'object',

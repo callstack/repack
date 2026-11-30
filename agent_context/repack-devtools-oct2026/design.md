@@ -42,8 +42,8 @@ the only option when the bundle does not build.
 - `callTracer.ts` replaces `loadScript`, `prefetchScript` and
   `invalidateScripts` on the `ScriptManager.shared` instance (`Reflect.set`)
   with wrappers that return the original promise. Every caller goes through
-  the instance (webpack chunk runtime, MF CorePlugin/PrefetchPlugin,
-  `Federated.importModule`, app code), so all calls are seen. A call records
+  the instance (webpack chunk runtime, MF CorePlugin/PrefetchPlugin, app
+  code), so all calls are seen. A call records
   whether `scriptsPromises[uniqueId]` already existed (`joined`, with the
   stored promise's state) and whether a `resolving` event followed
   (`resolverRan`). "Error, joined a rejected promise, no resolver" is the
