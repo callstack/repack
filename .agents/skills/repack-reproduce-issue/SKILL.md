@@ -27,7 +27,6 @@ read its config before touching ours.
 | Area | Tester |
 | --- | --- |
 | Async/remote chunks, ScriptManager, assets, NativeWind, Reanimated | `apps/tester-app` |
-| Module Federation v1 (`Federated`, `ModuleFederationPluginV1`) | `apps/tester-federation` |
 | Module Federation v2, manifests, `preloadRemote`, runtime plugins; NativeWind, Reanimated, assets or chunks inside an MF host/remote | `apps/tester-federation-v2` (has the E2E suite) |
 | Expo modules / expo-router / `@callstack/repack-expo` | `apps/tester-expo` |
 | Expo as a Module Federation remote (`@callstack/repack-expo` widget) | `apps/tester-expo-widget` |

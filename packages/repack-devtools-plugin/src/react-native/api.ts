@@ -1,4 +1,4 @@
-import { Federated, ScriptManager } from '@callstack/repack/client';
+import { ScriptManager } from '@callstack/repack/client';
 import { DevSettings } from 'react-native';
 import type { FaultList, InjectServerFaultArgs } from '../shared/agent-tools';
 import { DEV_SERVER_ROUTE } from '../shared/constants';
@@ -524,38 +524,32 @@ export const invalidateScripts = (scriptIds?: string[]) =>
   );
 
 /**
- * Loads `<remote>/<exposed module>` through the MF runtime (v2) or
- * `Federated.importModule` (v1), the same way app code would.
+ * Loads `<remote>/<exposed module>` through the MF runtime, the same way app
+ * code would.
  */
 export const loadRemote = (id: string, instanceName?: string) =>
   runAction(async () => {
     const instances = readArray(readGlobal('__FEDERATION__'), '__INSTANCES__');
-    let exports: unknown;
-    if (instances.length > 0) {
-      const instance = instanceName
-        ? instances.find((item) => readString(item, 'name') === instanceName)
-        : instances[0];
-      const available = instances
-        .map((item) => readString(item, 'name') ?? '(unnamed)')
-        .join(', ');
-      if (instanceName && instance === undefined) {
-        throw new Error(
-          `No MF instance named "${instanceName}". Available: ${available}`
-        );
-      }
-      if (typeof getProp(instance, 'loadRemote') !== 'function') {
-        throw new Error(
-          `MF instance "${readString(instance, 'name') ?? '(unnamed)'}" has no loadRemote method. Available: ${available}`
-        );
-      }
-      exports = await callMethod(instance, 'loadRemote', [id]);
-    } else {
-      const [container, ...rest] = id.split('/');
-      if (!container || rest.length === 0) {
-        throw new Error('Expected "<container>/<module>", e.g. "MiniApp/App".');
-      }
-      exports = await Federated.importModule(container, `./${rest.join('/')}`);
+    if (instances.length === 0) {
+      throw new Error('No Module Federation runtime instance found.');
     }
+    const instance = instanceName
+      ? instances.find((item) => readString(item, 'name') === instanceName)
+      : instances[0];
+    const available = instances
+      .map((item) => readString(item, 'name') ?? '(unnamed)')
+      .join(', ');
+    if (instanceName && instance === undefined) {
+      throw new Error(
+        `No MF instance named "${instanceName}". Available: ${available}`
+      );
+    }
+    if (typeof getProp(instance, 'loadRemote') !== 'function') {
+      throw new Error(
+        `MF instance "${readString(instance, 'name') ?? '(unnamed)'}" has no loadRemote method. Available: ${available}`
+      );
+    }
+    const exports = await callMethod(instance, 'loadRemote', [id]);
     if (exports === null || exports === undefined) {
       throw new Error(`Remote "${id}" resolved to ${String(exports)}.`);
     }
