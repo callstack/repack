@@ -18,7 +18,7 @@ function evaluateInlinedAsset(code: string, pixelRatio: number) {
   const require = (request: string) =>
     request === 'react-native'
       ? { PixelRatio: { get: () => pixelRatio } }
-      : { pickScale };
+      : { default: { pickScale } };
 
   vm.runInNewContext(code, { module, require });
   return module.exports;
