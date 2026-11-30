@@ -11,7 +11,6 @@ packageManagerStrictVersion: false
 updateNotifier: false
 
 overrides:
-  "caniuse-lite": ^1.0.30001774
   # Security fixes for advisories in @module-federation/dts-plugin, which pins
   # these to exact versions. Current MF releases are fixed; these are only
   # still reached through the older MF versions pinned on purpose for
@@ -28,7 +27,7 @@ overrides:
   "uuid@7": ^11.1.1
   # Held: vite 8 is rolldown-based; rolldown requires Node >=20.19, which
   # would drop Node 18 from the supported test matrix.
-  "vite": ^7.3.1
+  "vite": ^7.3.7
   # expo-router declares react-native-screens as a regular dependency, which
   # would otherwise resolve a second, newer copy than the apps' native one.
   "react-native-screens": "catalog:testers"
@@ -54,7 +53,7 @@ catalog:
   "react": "19.3.0"
   "react-dom": "19.3.0"
   "react-native": "0.88.0"
-  "vitest": ^4.1.11
+  "vitest": ^4.1.12
 
 catalogs:
   # Expo-only packages. React, React Native and the libraries shared with the
@@ -71,12 +70,12 @@ catalogs:
     "expo-status-bar": ~58.0.3
     "react-native-gesture-handler": ~3.3.0
   testers:
-    "e2e": 0.19.0
-    "@e2e-dev/mobile": 0.11.0
+    "e2e": 0.22.0
+    "@e2e-dev/mobile": 0.12.5
     "@types/react": ^19.2.0
     "react-native-test-app": 5.4.14
-    "@module-federation/enhanced": "2.9.2"
-    "@module-federation/runtime": "2.9.2"
+    "@module-federation/enhanced": "2.9.4"
+    "@module-federation/runtime": "2.9.4"
     "@react-native-async-storage/async-storage": "3.1.1"
     "@react-native/babel-preset": "0.88.0"
     "@react-native/community-cli-plugin": "0.88.0"
