@@ -1,5 +1,11 @@
 # @callstack/repack-dev-server
 
+## 5.4.6
+
+### Patch Changes
+
+- [#1534](https://github.com/callstack/repack/pull/1534) [`0f96980`](https://github.com/callstack/repack/commit/0f969807ee87bab4332bdea5f6c43ed371e646f2) Thanks [@dannyhw](https://github.com/dannyhw)! - Bump `fastify` to `^5.12.8` and `launch-editor` to `^2.14.2` to pick up security fixes.
+
 ## 5.4.5
 
 ### Patch Changes
