@@ -1,5 +1,17 @@
 # @callstack/repack-dev-server
 
+## 5.4.6
+
+### Patch Changes
+
+- [#1534](https://github.com/callstack/repack/pull/1534) [`0f96980`](https://github.com/callstack/repack/commit/0f969807ee87bab4332bdea5f6c43ed371e646f2) Thanks [@dannyhw](https://github.com/dannyhw)! - Bump `fastify` to `^5.12.8` and `launch-editor` to `^2.14.2` to pick up security fixes.
+
+## 5.4.5
+
+### Patch Changes
+
+- [`bc43364`](https://github.com/callstack/repack/commit/bc43364846275a47129738d4fcf86dd18413dd6b) Thanks [@dannyhw](https://github.com/dannyhw)! - Harden devtools endpoints (`/open-url`, `/open-stack-frame`, `/reload`): reject cross-origin browser requests and only open `http(s)` URLs.
+
 ## 5.4.4
 
 No changes in this release.
