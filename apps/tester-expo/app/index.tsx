@@ -1,13 +1,8 @@
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FEATURE_GROUPS, FEATURES } from '../FEATURES';
+import ActionButton from '../ui/ActionButton';
 
 export default function HomeRoute() {
   const router = useRouter();
@@ -27,14 +22,12 @@ export default function HomeRoute() {
           <Text style={styles.groupTitle}>{group}</Text>
           {FEATURES.filter((feature) => feature.group === group).map(
             (feature) => (
-              <TouchableOpacity
+              <ActionButton
                 key={feature.key}
                 testID={`home-${feature.key}-button`}
-                style={styles.button}
+                label={feature.name}
                 onPress={() => router.navigate(feature.href)}
-              >
-                <Text style={styles.buttonText}>{feature.name}</Text>
-              </TouchableOpacity>
+              />
             )
           )}
         </View>
@@ -68,16 +61,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: 'rgba(56, 30, 114, 1)',
     marginBottom: 4,
-  },
-  button: {
-    backgroundColor: 'rgba(56, 30, 114, 1)',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-  },
-  buttonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    textAlign: 'center',
   },
 });

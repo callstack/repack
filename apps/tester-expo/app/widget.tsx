@@ -1,5 +1,5 @@
 import { loadRemote } from '@module-federation/enhanced/runtime';
-import { type ErrorBoundaryProps, Link } from 'expo-router';
+import type { ErrorBoundaryProps } from 'expo-router';
 import {
   Component,
   type ComponentType,
@@ -110,13 +110,13 @@ function ExpoWidgetAttempt({ attempt }: { attempt: number }) {
 
 export function ErrorBoundary({ error }: ErrorBoundaryProps) {
   return (
-    <View style={styles.container} testID="expo-widget-error">
-      <Text>Unable to load the Expo widget.</Text>
-      <Text selectable testID="expo-widget-error-message">
-        {error.message}
-      </Text>
-      <Link href="/">Back home</Link>
-    </View>
+    <Screen testID="expo-widget-screen">
+      <Report
+        testID="expo-widget-error-report"
+        name="error"
+        value={error.message}
+      />
+    </Screen>
   );
 }
 
@@ -136,13 +136,6 @@ export default function WidgetRoute() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    flex: 1,
-    gap: 16,
-    justifyContent: 'center',
-    padding: 24,
-  },
   recovery: {
     alignItems: 'center',
     gap: 16,

@@ -408,7 +408,7 @@ importers:
         version: link:../../packages/repack-devtools-plugin
       '@e2e-dev/mobile':
         specifier: catalog:testers
-        version: 0.11.0(e2e@0.19.0)
+        version: 0.12.5(e2e@0.22.0)
       '@react-native-community/cli':
         specifier: catalog:testers
         version: 20.2.0(typescript@7.0.2)
@@ -444,7 +444,7 @@ importers:
         version: 58.0.17(@babel/core@7.29.7)(@babel/runtime@7.29.7)(expo@58.0.13)(react-refresh@0.19.0)
       e2e:
         specifier: catalog:testers
-        version: 0.19.0
+        version: 0.22.0
       rozenite:
         specifier: catalog:testers
         version: 2.5.0

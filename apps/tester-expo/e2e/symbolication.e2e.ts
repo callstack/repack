@@ -6,10 +6,11 @@ const probeSource = readFileSync(
   new URL('../components/SymbolicationProbe.tsx', import.meta.url),
   'utf8'
 );
-const throwLine =
-  probeSource
-    .split('\n')
-    .findIndex((line) => line.includes("throw new Error('")) + 1;
+const errorLine =
+  probeSource.split('\n').findIndex((line) => line.includes("new Error('")) + 1;
+if (errorLine === 0) {
+  throw new Error("SymbolicationProbe.tsx has no `new Error('` line");
+}
 
 test('a stack trace maps back to the source file and line', async ({
   app,
@@ -28,6 +29,6 @@ test('a stack trace maps back to the source file and line', async ({
   await screen.getByTestId('symbolication-probe-button').tap();
 
   await expect(screen.getByTestId('symbolication-frame-report')).toContainText(
-    `components/SymbolicationProbe.tsx:${throwLine}`
+    `components/SymbolicationProbe.tsx:${errorLine}`
   );
 });

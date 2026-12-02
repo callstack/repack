@@ -6,8 +6,8 @@ of inside a consumer app. What the current form optimizes for: a red run means
 a real problem rather than a flake. That goal shows up below as concrete rules,
 not intentions.
 
-Two lanes, one app each. They share the tooling, the test conventions and the
-trigger rule; the rest is per lane.
+Two lanes, one app each. They share the tooling and the test conventions; the
+rest is per lane.
 
 | Lane | App | Workflow |
 | --- | --- | --- |
@@ -70,12 +70,11 @@ Android gates `pull_request`; iOS runs on `push` to `main` and
 `workflow_dispatch`. Plain `pull_request` rather than `pull_request_target`: the
 job reads no secrets, needs only `contents: read`, and the default merge-ref
 checkout means a PR tests its own workflow file. The gate is GitHub's own fork
-approval, which is per push. Triggers skip a run only when every changed file
-is `website/**` or `**/*.md` (`paths-ignore`) — never an allow-list of folders
-that "can" affect the app: root files like `pnpm-workspace.yaml` (`allowBuilds`),
-root `package.json` (`packageManager`), `tsconfig.base.json` and
-`.github/actions/setup-pnpm-node` change what the app runs without touching the
-lockfile, and an allow-list silently skips them.
+approval, which is per push. Each workflow runs only when a changed file is on
+its `paths` list. MF2: its app, `packages/**`, the lockfile and `e2e.yml`.
+Expo: its two apps, `apps/tester-federation-v2/**` (`OrdinaryWidget` is built
+there), `packages/**`, the lockfile and `e2e-expo.yml`. A file that is on no
+list skips the run silently.
 Fork runs get a read-only cache token from the platform, so they can restore
 `main`'s caches but not poison them.
 
@@ -347,7 +346,7 @@ packaged `.local` chunks, EAS), the widget as its own app.
 ### Adding a test
 
 As for MF2, with three differences: the route is a file, `app/<route>.tsx`
-(expo-router: file path = URL); its title goes in `app/_layout.tsx`; a wrong
+(expo-router: file path = URL); its title is its `name` in `FEATURES.ts`; a wrong
 `href` in `FEATURES.ts` is not a type error — the prologue's screen assert
 catches it.
 
@@ -370,8 +369,10 @@ extension; a rule for one file name (`/logo\.png$/`) is silently ignored.
 
 ### CI
 
-`e2e-expo.yml` is the MF2 workflow plus `expo prebuild` (native folders are not
-in git), a third server and `adb reverse tcp:8083`. The semver check runs on
+`e2e-expo.yml` follows the MF2 workflow's steps, with `expo prebuild` (native
+folders are not in git), a third server and `adb reverse tcp:8083` added. It
+does not pin the simulator's appearance: no Expo screen reads the color scheme.
+The semver check runs on
 8081 and 8082 only: `OrdinaryWidget` shares with `requiredVersion: false`, so
 8083 says `*` by design. The remotes warm on `mf-manifest.json` — any request
 compiles the whole platform.
