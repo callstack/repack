@@ -1,5 +1,16 @@
 # @callstack/repack
 
+## 5.5.0
+
+### Minor Changes
+
+- [#1469](https://github.com/callstack/repack/pull/1469) [`fc36309`](https://github.com/callstack/repack/commit/fc36309943f912ec1cd557b426bc42cceb50f737) Thanks [@retyui](https://github.com/retyui)! - Add `jsonParse` option to `RepackPlugin`. It sets `module.generator.json.JSONParse`, so `jsonParse: false` bundles `.json` files as JS objects instead of `JSON.parse('...')` calls, which is faster in release builds on Hermes. It is off by default and needs Rspack 1.3.0+ or webpack 5.99.0+.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @callstack/repack-dev-server@5.5.0
+
 ## 5.4.6
 
 ### Patch Changes
