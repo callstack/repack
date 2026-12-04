@@ -1,28 +1,24 @@
-import { Button } from 'react-native';
+import { useState } from 'react';
+import parseErrorStack from 'react-native/Libraries/Core/Devtools/parseErrorStack';
+import symbolicateStackTrace from 'react-native/Libraries/Core/Devtools/symbolicateStackTrace';
 
-declare global {
-  var __REPACK_ANDROID_SYMBOLICATION_STACK__: string | undefined;
+async function symbolicateProbeError() {
+  const error = new Error('EXPO_SYMBOLICATION_SENTINEL');
+  const { stack } = await symbolicateStackTrace(parseErrorStack(error.stack));
+  return `${stack[0].file}:${stack[0].lineNumber}`;
 }
 
-function throwSymbolicationProbeError() {
-  throw new Error('EXPO_ANDROID_SYMBOLICATION_SENTINEL');
-}
+type ProbeResult = { name: 'frame' | 'error'; value: string };
 
-function captureSymbolicationStack() {
-  try {
-    throwSymbolicationProbeError();
-  } catch (error) {
-    globalThis.__REPACK_ANDROID_SYMBOLICATION_STACK__ =
-      error instanceof Error ? error.stack : undefined;
-  }
-}
+export function useSymbolicationProbe() {
+  const [result, setResult] = useState<ProbeResult>();
 
-export default function SymbolicationProbe() {
-  return (
-    <Button
-      testID="symbolication-probe"
-      title="Capture symbolication stack"
-      onPress={captureSymbolicationStack}
-    />
-  );
+  const probe = () => {
+    symbolicateProbeError().then(
+      (value) => setResult({ name: 'frame', value }),
+      (error: Error) => setResult({ name: 'error', value: error.message })
+    );
+  };
+
+  return { result, probe };
 }

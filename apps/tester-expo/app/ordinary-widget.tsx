@@ -1,41 +1,31 @@
-import { type ErrorBoundaryProps, Link } from 'expo-router';
+import type { ErrorBoundaryProps } from 'expo-router';
 import { lazy, Suspense } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
+import Report from '../ui/Report';
+import Screen from '../ui/Screen';
 
 const OrdinaryWidget = lazy(() => import('OrdinaryWidget/Widget'));
 
 export function ErrorBoundary({ error }: ErrorBoundaryProps) {
   return (
-    <View style={styles.container} testID="ordinary-widget-error">
-      <Text>Unable to load the ordinary Re.Pack widget.</Text>
-      <Text selectable>{error.message}</Text>
-      <Link href="/">Back home</Link>
-    </View>
+    <Screen testID="ordinary-widget-screen">
+      <Report
+        testID="ordinary-widget-error-report"
+        name="error"
+        value={error.message}
+      />
+    </Screen>
   );
 }
 
 export default function OrdinaryWidgetRoute() {
   return (
-    <View style={styles.container}>
-      <Text testID="ordinary-widget-route-ready">
-        Ordinary Re.Pack widget route
-      </Text>
+    <Screen testID="ordinary-widget-screen">
       <Suspense
         fallback={<Text testID="ordinary-widget-loading">Loading widget…</Text>}
       >
         <OrdinaryWidget />
       </Suspense>
-      <Link href="/">Back home</Link>
-    </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    flex: 1,
-    gap: 16,
-    justifyContent: 'center',
-    padding: 24,
-  },
-});
