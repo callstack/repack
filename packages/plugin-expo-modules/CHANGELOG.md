@@ -1,5 +1,9 @@
 # @callstack/repack-plugin-expo-modules
 
+## 5.5.0
+
+No changes in this release.
+
 ## 5.4.6
 
 No changes in this release.
