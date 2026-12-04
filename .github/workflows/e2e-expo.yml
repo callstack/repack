@@ -2,22 +2,14 @@ name: e2e (Expo)
 
 on:
   pull_request:
-    paths:
-      - 'apps/tester-expo/**'
-      - 'apps/tester-expo-widget/**'
-      - 'apps/tester-federation-v2/**'
-      - 'packages/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/e2e-expo.yml'
+    paths-ignore:
+      - 'website/**'
+      - '**/*.md'
   push:
     branches: [main]
-    paths:
-      - 'apps/tester-expo/**'
-      - 'apps/tester-expo-widget/**'
-      - 'apps/tester-federation-v2/**'
-      - 'packages/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/e2e-expo.yml'
+    paths-ignore:
+      - 'website/**'
+      - '**/*.md'
   workflow_dispatch:
 
 # one run per PR; a new push cancels the older one
