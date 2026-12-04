@@ -1,26 +1,15 @@
 ---
 id: test-sketch
-name: Sketching a missing e2e test
-description: Use when the answer is would_help, to sketch the e2e test that would turn red on a wrong edit in this PR.
+name: Sketch a missing e2e test
+description: Use this skill when the answer is would_help. It gives the procedure to sketch an e2e test that fails on a wrong change in this PR.
 globs: ['**']
 ---
 
-1. Read "Test conventions" and the lane's "Adding a test" in
-   `agent_context/e2e-oct2026/design.md`. The sketch follows them.
-2. **Lane / file**: the lane (`mf2` or `expo`) whose app can run the edited
-   lines, and the feature's existing `e2e/<feature>.e2e.ts` when it has one,
-   or a new file.
-3. **Screen**: what a screen would need to do to make the edited lines run,
-   as a change to an existing screen or a new one. When the edited code is a
-   plugin the lane does not turn on yet, also name the bundler config change
-   that turns it on.
-4. **Report rows**: the `<Report>` rows, each as `<name>: <value>` with the
-   value a correct build shows.
-5. **Asserts**: what the test checks, in order, starting with the lane's
-   prologue.
-6. **Break once**: one concrete edit to the logic this PR changes that turns
-   exactly your new assert red. For a dependency bump, name instead one way
-   the new version could misbehave that turns that assert red.
+1. Read "Test conventions" and the "Adding a test" section of the lane in `agent_context/e2e-oct2026/design.md`. Make the sketch agree with them.
+2. **Lane / file**: Give the lane (`mf2` or `expo`) whose app can run the changed lines. Give the `e2e/<feature>.e2e.ts` file of the feature. If the feature has no file, give a new file.
+3. **Screen**: Tell what a screen must do to make the changed lines run. Use a change to a screen that exists, or a new screen. If the changed code is a plugin that the lane does not use yet, also give a bundler config change. This change adds the plugin.
+4. **Report rows**: Give the `<Report>` rows. Write each row as `<name>: <value>`, with the value that a correct build shows.
+5. **Asserts**: Give what the test checks, in sequence. Start with the prologue of the lane.
+6. **Break once**: Give one specific change to the logic of this PR that makes only your new assert fail. For a dependency update, give one possible error in the new version that makes that assert fail.
 
-Done when every field is filled and **Break once** names code from the PR's
-diff, or for a bump, a behaviour of the bumped package.
+The sketch is complete when all fields have a value and **Break once** gives code from the diff of the PR. For a dependency update, **Break once** gives a behavior of the updated package.
