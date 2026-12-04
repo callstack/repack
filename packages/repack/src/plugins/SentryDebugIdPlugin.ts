@@ -23,11 +23,12 @@ const PLUGIN_NAME = 'RepackSentryDebugIdPlugin';
 /**
  * Creates the snippet that registers the Debug ID on the global object.
  *
- * The body is copied from `@sentry/bundler-plugin-core`, so the Sentry SDK picks the id up at
- * runtime. Diff against it when Sentry changes the format.
+ * The snippet is copied from `@sentry/bundler-plugin-core`, so the Sentry SDK picks the id up at
+ * runtime. Diff against it when Sentry changes the format. The function wrapper keeps its
+ * variables out of the global scope, since the snippet runs at the top level of the bundle.
  */
 function getDebugIdSnippet(debugId: string) {
-  return `;{try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="${debugId}",e._sentryDebugIdIdentifier="sentry-dbid-${debugId}")}catch(e){}}\n`;
+  return `;!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};var n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="${debugId}",e._sentryDebugIdIdentifier="sentry-dbid-${debugId}")}catch(e){}}();\n`;
 }
 
 /**

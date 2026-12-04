@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { rspack } from '@rspack/core';
 import webpack from 'webpack';
 
@@ -100,6 +101,20 @@ describe('SentryDebugIdPlugin', () => {
     expect(bundle).toMatch(
       new RegExp(`//# debugId=${debugId}\\n//# sourceMappingURL=`)
     );
+  });
+
+  it('registers the Debug ID at runtime without leaking globals', async () => {
+    const { read, cleanup } = await compile();
+    const { bundle, debugId } = read('index.bundle');
+    cleanup();
+
+    const context = vm.createContext({ console: { log() {} } });
+    vm.runInContext(bundle, context, { filename: 'index.bundle' });
+
+    expect(Object.values(context._sentryDebugIds)).toEqual([debugId]);
+    expect(context._sentryDebugIdIdentifier).toBe(`sentry-dbid-${debugId}`);
+    expect(context).not.toHaveProperty('e');
+    expect(context).not.toHaveProperty('n');
   });
 
   it('injects a Debug ID for bundles with a .js extension', async () => {
