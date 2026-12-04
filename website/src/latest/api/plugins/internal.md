@@ -18,7 +18,7 @@ On the React Native 0.87 layout the plugin also prepends resolve aliases: `react
 
 ## JsonParsePlugin
 
-Plugin that sets `module.generator.json.JSONParse`. `RepackPlugin` uses it for the [`jsonParse`](/api/plugins/repack#jsonparse) option. It does nothing when `JSONParse` is already set in the config, and prints a warning instead on Rspack older than 1.3.0 or webpack older than 5.99.0.
+Plugin that sets `module.generator.json.JSONParse`. `RepackPlugin` uses it for the [`jsonParse`](/api/plugins/repack#jsonparse) option. It does nothing when `JSONParse` is already set in the config, and on Rspack older than 1.3.0 or webpack older than 5.99.0 it leaves the config untouched, printing a warning when `jsonParse` is `false`.
 
 ## BabelPlugin
 

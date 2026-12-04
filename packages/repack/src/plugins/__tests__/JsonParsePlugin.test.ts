@@ -72,6 +72,15 @@ describe('JsonParsePlugin', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Rspack 1.3.0'));
   });
 
+  it('does not warn for jsonParse: true on unsupported versions', () => {
+    const { compiler, warn } = createCompiler({ rspackVersion: '1.2.8' });
+
+    new JsonParsePlugin(true).apply(compiler);
+
+    expect(compiler.options.module.generator).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('warns and does nothing on webpack older than 5.99.0', () => {
     const { compiler, warn } = createCompiler({ version: '5.98.0' });
 

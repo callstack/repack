@@ -47,6 +47,11 @@ export class JsonParsePlugin {
 
     const bundler = getBundlerSupport(compiler);
     if (!bundler.supported) {
+      // `true` matches the bundler's default (`JSON.parse`), so there is
+      // nothing to warn about when the option can't be applied.
+      if (this.jsonParse) {
+        return;
+      }
       logger.warn(
         `The jsonParse option needs ${bundler.name} ${bundler.minVersion} or newer ` +
           `(found ${bundler.version}). It will be ignored.`

@@ -192,4 +192,4 @@ Sets [`module.generator.json.JSONParse`](https://rspack.rs/config/module-generat
 new Repack.RepackPlugin({ jsonParse: mode !== "production" });
 ```
 
-Needs Rspack 1.3+ or webpack 5.99+, otherwise it is ignored with a warning. A `JSONParse` value set in your config wins.
+Needs Rspack 1.3+ or webpack 5.99+. On older versions it is ignored, with a warning when set to `false`. A `JSONParse` value set in your config wins.
