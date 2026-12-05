@@ -17,11 +17,16 @@
 - (void *)runtime;
 @end
 
-#ifndef RCT_NEW_ARCH_ENABLED
-@interface RCTBridge (RCTTurboModule)
+// Declare jsCallInvoker ourselves on both architectures. Up to RN 0.88 the new
+// architecture got this declaration from RCTBridge (RCTTurboModule) in
+// ReactCommon/RCTTurboModule.h; RN 0.89 removed it, which broke new-architecture
+// builds with "property 'jsCallInvoker' not found on object of type 'RCTBridge *'".
+// A Re.Pack-specific category name avoids duplicating RN's own category on older
+// versions, in the same way as the JSIRuntime category above. The method itself is
+// still implemented by RN at runtime.
+@interface RCTBridge (JSICallInvoker)
 - (std::shared_ptr<facebook::react::CallInvoker>)jsCallInvoker;
 @end
-#endif
 
 static NSURLSession * (^_urlSessionFactory)(void) = nil;
 static NSURLSession *_cachedURLSession = nil;
