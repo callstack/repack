@@ -127,6 +127,30 @@ describe('Compiler – lazy compilation', () => {
     });
   });
 
+  describe('warmup', () => {
+    it('compiles an activated platform before any asset is requested', async () => {
+      const compiler = new Compiler(createConfigs(), reporter, tmpDir);
+      compiler.setDevServerContext(mockDevServerContext);
+      const iosCompiler = compiler.compiler.compilers[0];
+      const compiled = new Promise<void>((resolve) => {
+        iosCompiler.hooks.done.tap('test:wait-for-warmup', () => resolve());
+      });
+      compiler.start();
+      try {
+        compiler.activatePlatform('ios');
+        await compiled;
+        const warmedAsset = compiler.assetsCache.ios?.['main.js'];
+        expect(warmedAsset?.data).toBeInstanceOf(Buffer);
+        expect(await compiler.getAsset('main.js', 'ios')).toBe(warmedAsset);
+        expect(compiler.statsCache.android).toBeUndefined();
+      } finally {
+        await new Promise<void>((resolve, reject) => {
+          compiler.close((error) => (error ? reject(error) : resolve()));
+        });
+      }
+    });
+  });
+
   describe('close()', () => {
     it('rejects pending asset requests', async () => {
       const compiler = new Compiler(createConfigs(), reporter, tmpDir);

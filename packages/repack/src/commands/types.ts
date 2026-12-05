@@ -33,6 +33,9 @@ export interface StartArguments {
   logFile?: string;
   logRequests?: boolean;
   platform?: string;
+  warmupPlatform?: string;
+  /** Lets a native run command retain control of the terminal until launch. */
+  deferInteractions?: (enable: () => void) => void;
   resetCache?: boolean;
   reversePort?: boolean;
   verbose?: boolean;
@@ -111,6 +114,7 @@ export interface CompilerInterface {
   statsCache: Record<string, unknown>;
   setDevServerContext(ctx: Server.DelegateContext): void;
   start(): void;
+  activatePlatform?(platform: string): void;
   close(callback?: (error?: Error | null) => void): void;
   getAsset(
     filename: string,
