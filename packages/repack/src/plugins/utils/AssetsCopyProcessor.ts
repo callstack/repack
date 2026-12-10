@@ -21,6 +21,8 @@ interface IosCatalogImage {
   asset: string;
   // The image this file is a rendition of, e.g. `src/logo.png`.
   image: string;
+  // Image set name, e.g. `src_logo`.
+  name: string;
   source: string;
   scale: number;
   extension: string;
@@ -41,25 +43,54 @@ function getIosCatalogImageSetName(assetPath: string) {
 
 // Keeps the 1x/2x/3x renditions. An image without any of them gets its next
 // larger (or largest) variant as a single rendition, as in the React Native CLI
-// (`getCatalogImages`).
-function selectIosCatalogImages(images: IosCatalogImage[]) {
+// (`getCatalogImages`); `fallback` is that variant, so the caller can warn.
+function selectIosCatalogImages(images: IosCatalogImage[]): {
+  renditions: IosCatalogImage[];
+  fallback?: IosCatalogImage;
+} {
   const sorted = [...images].sort((a, b) => a.scale - b.scale);
   const supported = sorted.filter((image) =>
     iosCatalogScales.includes(image.scale)
   );
   if (supported.length > 0 || sorted.length === 0) {
-    return supported;
+    return { renditions: supported };
   }
 
   const maxScale = iosCatalogScales[iosCatalogScales.length - 1];
   const fallback =
     sorted.find((image) => image.scale > maxScale) ?? sorted[sorted.length - 1];
-  return [
-    {
-      ...fallback,
-      scale: Math.min(maxScale, Math.max(1, Math.ceil(fallback.scale))),
-    },
-  ];
+  return {
+    renditions: [
+      {
+        ...fallback,
+        scale: Math.min(maxScale, Math.max(1, Math.ceil(fallback.scale))),
+      },
+    ],
+    fallback,
+  };
+}
+
+// Returns the catalog image an emitted asset is, or `undefined` when it is not
+// one (not a PNG/JPEG under `assets/`) and is copied to `assetsDest` as before.
+function parseIosCatalogImage(
+  asset: string,
+  outputPath: string
+): IosCatalogImage | undefined {
+  const normalizedAsset = asset.replace(/\\/g, '/');
+  const match = iosCatalogImageRegExp.exec(normalizedAsset);
+  if (!match) {
+    return undefined;
+  }
+
+  const [, assetPath, scale, extension] = match;
+  return {
+    asset: normalizedAsset,
+    image: `${assetPath}.${extension}`,
+    name: getIosCatalogImageSetName(assetPath),
+    source: path.join(outputPath, asset),
+    scale: scale ? Number.parseFloat(scale) : 1,
+    extension,
+  };
 }
 
 export class AssetsCopyProcessor {
@@ -91,35 +122,20 @@ export class AssetsCopyProcessor {
     private filesystem = fs
   ) {}
 
-  // Returns whether the asset is a catalog image. Catalog images are never
-  // copied to `assetsDest`: React Native does not look for them there.
-  private collectIosCatalogImage(asset: string) {
-    const normalizedAsset = asset.replace(/\\/g, '/');
-    const match = iosCatalogImageRegExp.exec(normalizedAsset);
-    if (!match) {
-      return false;
-    }
-
-    const [, assetPath, scale, extension] = match;
-    const source = path.join(this.config.outputPath, asset);
+  // Adds an image to its image set. Catalog images are never copied to
+  // `assetsDest`: React Native does not look for them there.
+  private addIosCatalogImage(image: IosCatalogImage) {
     // The same file can be emitted by more than one chunk.
-    if (this.iosCatalogSources.has(source)) {
-      return true;
+    if (this.iosCatalogSources.has(image.source)) {
+      return;
     }
-    this.iosCatalogSources.add(source);
+    this.iosCatalogSources.add(image.source);
 
-    const name = getIosCatalogImageSetName(assetPath);
-    const image: IosCatalogImage = {
-      asset: normalizedAsset,
-      image: `${assetPath}.${extension}`,
-      source,
-      scale: scale ? Number.parseFloat(scale) : 1,
-      extension,
-    };
+    const { name } = image;
     const images = this.iosCatalogImageSets.get(name);
     if (!images) {
       this.iosCatalogImageSets.set(name, [image]);
-      return true;
+      return;
     }
 
     // React Native looks catalog images up by image set name alone, so an
@@ -134,11 +150,10 @@ export class AssetsCopyProcessor {
           `asset catalog image set "${name}", so ${image.asset} is left out of the app. ` +
           'Rename one of them.'
       );
-      return true;
+      return;
     }
 
     images.push(image);
-    return true;
   }
 
   private async copyAsset(from: string, to: string) {
@@ -271,10 +286,19 @@ export class AssetsCopyProcessor {
       }
     }
 
-    const copiedAssets =
-      platform === 'ios' && this.config.assetCatalogDest
-        ? mediaAssets.filter((asset) => !this.collectIosCatalogImage(asset))
-        : mediaAssets;
+    const useAssetCatalog =
+      platform === 'ios' && !!this.config.assetCatalogDest;
+    const copiedAssets: string[] = [];
+    for (const asset of mediaAssets) {
+      const catalogImage = useAssetCatalog
+        ? parseIosCatalogImage(asset, outputPath)
+        : undefined;
+      if (catalogImage) {
+        this.addIosCatalogImage(catalogImage);
+      } else {
+        copiedAssets.push(asset);
+      }
+    }
 
     this.queue.push(
       ...copiedAssets.map(
@@ -391,18 +415,17 @@ export class AssetsCopyProcessor {
 
       for (const [name, images] of imageSets) {
         const imageSetDir = path.join(catalogDir, `${name}.imageset`);
-        const files = selectIosCatalogImages(images).map((image) => ({
+        const { renditions, fallback } = selectIosCatalogImages(images);
+        const files = renditions.map((image) => ({
           ...image,
           filename: `${name}${image.scale === 1 ? '' : `@${image.scale}x`}.${image.extension}`,
         }));
 
-        if (!images.some(({ scale }) => iosCatalogScales.includes(scale))) {
-          for (const file of files) {
-            logger.warn(
-              `Image "${name}" has no 1x, 2x or 3x variant; using ${path.basename(file.source)} ` +
-                `as its ${file.scale}x asset catalog rendition.`
-            );
-          }
+        if (fallback) {
+          logger.warn(
+            `Image "${name}" has no 1x, 2x or 3x variant; using ${path.basename(fallback.source)} ` +
+              `as its ${files[0].scale}x asset catalog rendition.`
+          );
         }
 
         await this.filesystem.promises.mkdir(imageSetDir, { recursive: true });
