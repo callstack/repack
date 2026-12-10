@@ -28,6 +28,48 @@ const IOS_APP_DELEGATE = `class ReactNativeDelegate: ExpoReactNativeFactoryDeleg
   }
 }`;
 
+// `ios/HelloWorld/AppDelegate.swift` from expo-template-bare-minimum@59.0.0
+// (React Native 0.89), which no longer overrides `sourceURL(for bridge:)`.
+const IOS_APP_DELEGATE_SDK_59 = `internal import Expo
+import React
+import ReactAppDependencyProvider
+
+@main
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
+  var window: UIWindow?
+
+  var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
+  var reactNativeFactory: RCTReactNativeFactory?
+
+  public override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    let delegate = ReactNativeDelegate()
+    let factory = ExpoReactNativeFactory(delegate: delegate)
+    delegate.dependencyProvider = RCTAppDependencyProvider()
+
+    reactNativeDelegate = delegate
+    reactNativeFactory = factory
+
+    // The window is created and React Native is started by \`SceneDelegate\` under the
+    // scene-based life cycle (required by the iOS 27 SDK).
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+}
+
+class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+  // Extension point for config-plugins
+
+  override func bundleURL() -> URL? {
+#if DEBUG
+    return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")
+#else
+    return Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+#endif
+  }
+}`;
+
 const IOS_BUNDLE_SCRIPT = `if [[ -z "$CLI_PATH" ]]; then
   # Use Expo CLI
   export CLI_PATH="$("$NODE_BINARY" --print "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })")"
@@ -141,6 +183,22 @@ test('configures the iOS Debug URL without disturbing Expo release loading', () 
         'swift'
       ),
     (error) => error.code === 'INCOMPATIBLE_NATIVE_TEMPLATE'
+  );
+});
+
+test('configures the Expo SDK 59 AppDelegate', () => {
+  const configured = configureIosAppDelegate(IOS_APP_DELEGATE_SDK_59, 'swift');
+
+  assert.match(configured, /forBundleRoot: "index"/);
+  assert.doesNotMatch(configured, /virtual-metro-entry/);
+  assert.match(configured, /Bundle\.main\.url\(forResource: "main"/);
+  // Only the Debug bundle URL changes.
+  assert.equal(
+    configured.replace(
+      /\n {4}\/\/ @generated begin[\s\S]*?\/\/ @generated end[^\n]*/,
+      '\n    return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")'
+    ),
+    IOS_APP_DELEGATE_SDK_59
   );
 });
 

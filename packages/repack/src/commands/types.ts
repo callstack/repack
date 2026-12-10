@@ -11,6 +11,7 @@ export interface BundleArguments {
   bundleOutput?: string;
   sourcemapOutput?: string;
   assetsDest?: string;
+  assetCatalogDest?: string;
   json?: string;
   stats?: string;
   resetCache?: boolean;

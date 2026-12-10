@@ -138,6 +138,12 @@ export const bundleCommandOptions = [
       'Directory name where to store assets referenced in the bundle',
   },
   {
+    name: '--asset-catalog-dest <string>',
+    description:
+      'Directory with an RNAssets.xcassets asset catalog where to store iOS images ' +
+      'referenced in the bundle, instead of --assets-dest',
+  },
+  {
     name: '--reset-cache',
     description: 'Resets the transformation cache',
   },
