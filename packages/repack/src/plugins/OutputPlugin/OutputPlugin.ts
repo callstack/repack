@@ -8,6 +8,7 @@ import type {
 } from '@rspack/core';
 import type { Compiler as WebpackCompiler } from 'webpack';
 import {
+  ASSET_CATALOG_DEST_ENV_KEY,
   ASSETS_DEST_ENV_KEY,
   BUNDLE_FILENAME_ENV_KEY,
   SOURCEMAP_FILENAME_ENV_KEY,
@@ -29,6 +30,7 @@ export class OutputPlugin {
 
   private bundleFilename: string | undefined;
   private assetsPath: string | undefined;
+  private assetCatalogPath: string | undefined;
   private sourceMapFilename: string | undefined;
 
   constructor(private config: OutputPluginConfig) {
@@ -50,6 +52,7 @@ export class OutputPlugin {
 
     this.bundleFilename = process.env[BUNDLE_FILENAME_ENV_KEY];
     this.assetsPath = process.env[ASSETS_DEST_ENV_KEY];
+    this.assetCatalogPath = process.env[ASSET_CATALOG_DEST_ENV_KEY];
     this.sourceMapFilename = process.env[SOURCEMAP_FILENAME_ENV_KEY];
 
     this.config.extraChunks?.forEach((spec) => {
@@ -246,6 +249,7 @@ export class OutputPlugin {
             bundlePath,
             sourceMapFilename: this.sourceMapFilename,
             assetsPath: this.assetsPath,
+            assetCatalogPath: this.assetCatalogPath,
           })
         );
 
@@ -256,6 +260,7 @@ export class OutputPlugin {
           bundleOutputDir: bundlePath,
           sourcemapOutput: this.sourceMapFilename,
           assetsDest: this.assetsPath,
+          assetCatalogDest: this.assetCatalogPath,
           logger,
         });
       }
@@ -272,6 +277,7 @@ export class OutputPlugin {
       }
 
       localAssetsCopyProcessor?.enqueueAndroidKeepFile();
+      localAssetsCopyProcessor?.enqueueIosAssetCatalog();
 
       for (const chunk of remoteChunks) {
         const specs = matchChunkToSpecs(chunk, this.remoteSpecs);

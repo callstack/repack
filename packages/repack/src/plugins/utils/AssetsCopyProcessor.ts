@@ -5,9 +5,60 @@ import type { StatsChunk } from '@rspack/core';
 const androidResourceRegExp =
   /^(drawable|raw|font)(?:-[^/]+)?\/([^/]+)\.[^/.]+$/;
 
+const iosAssetCatalogName = 'RNAssets.xcassets';
+
+// Images React Native 0.88+ loads from the asset catalog when the app enables
+// `RCTUseAssetCatalog`: PNG and JPEG files under `assets/`. Captures the path
+// without the `assets/` prefix, the optional scale and the extension.
+const iosCatalogImageRegExp =
+  /^assets\/(.+?)(?:@(\d+(?:\.\d+)?)x)?\.(png|jpe?g)$/;
+
+// Scales an image set holds, as in the React Native CLI (`assetCatalogIOS`).
+const iosCatalogScales = [1, 2, 3];
+
+interface IosCatalogImage {
+  source: string;
+  scale: number;
+  extension: string;
+}
+
+// Image set name React Native derives from the asset path at runtime
+// (`RCTAssetCatalogNameForURL`), the same as `getAndroidResourceIdentifier`
+// from `@react-native/asset-utils` that the React Native CLI names image sets with.
+function getIosCatalogImageSetName(assetPath: string) {
+  return assetPath
+    .toLowerCase()
+    .replace(/\//g, '_')
+    .replace(/[^a-z0-9_]/g, '');
+}
+
+// Keeps the 1x/2x/3x renditions. An image without any of them gets its next
+// larger (or largest) variant as a single rendition, as in the React Native CLI
+// (`getCatalogImages`).
+function selectIosCatalogImages(images: IosCatalogImage[]) {
+  const sorted = [...images].sort((a, b) => a.scale - b.scale);
+  const supported = sorted.filter((image) =>
+    iosCatalogScales.includes(image.scale)
+  );
+  if (supported.length > 0 || sorted.length === 0) {
+    return supported;
+  }
+
+  const maxScale = iosCatalogScales[iosCatalogScales.length - 1];
+  const fallback =
+    sorted.find((image) => image.scale > maxScale) ?? sorted[sorted.length - 1];
+  return [
+    {
+      ...fallback,
+      scale: Math.min(maxScale, Math.max(1, Math.ceil(fallback.scale))),
+    },
+  ];
+}
+
 export class AssetsCopyProcessor {
   queue: Array<() => Promise<void>> = [];
   private readonly androidResources = new Set<string>();
+  private readonly iosCatalogImageSets = new Map<string, IosCatalogImage[]>();
 
   constructor(
     public readonly config: {
@@ -17,12 +68,42 @@ export class AssetsCopyProcessor {
       bundleOutputDir: string;
       sourcemapOutput: string;
       assetsDest: string;
+      /**
+       * Directory with an `RNAssets.xcassets` asset catalog, passed by React Native's
+       * `react-native-xcode.sh` as `--asset-catalog-dest` when the app enables
+       * `RCTUseAssetCatalog`. Images go into the catalog instead of `assetsDest`.
+       */
+      assetCatalogDest?: string;
       logger: {
         debug: (...args: string[]) => void;
+        warn: (...args: string[]) => void;
       };
     },
     private filesystem = fs
   ) {}
+
+  private collectIosCatalogImage(asset: string) {
+    const match = iosCatalogImageRegExp.exec(asset.replace(/\\/g, '/'));
+    if (!match) {
+      return false;
+    }
+
+    const [, assetPath, scale, extension] = match;
+    const name = getIosCatalogImageSetName(assetPath);
+    const images = this.iosCatalogImageSets.get(name) ?? [];
+    const image = {
+      source: path.join(this.config.outputPath, asset),
+      scale: scale ? Number.parseFloat(scale) : 1,
+      extension,
+    };
+
+    // The same image can be emitted by more than one chunk.
+    if (!images.some(({ scale }) => scale === image.scale)) {
+      images.push(image);
+    }
+    this.iosCatalogImageSets.set(name, images);
+    return true;
+  }
 
   private async copyAsset(from: string, to: string) {
     this.config.logger.debug('Copying asset:', from, 'to:', to);
@@ -154,8 +235,13 @@ export class AssetsCopyProcessor {
       }
     }
 
+    const copiedAssets =
+      platform === 'ios' && this.config.assetCatalogDest
+        ? mediaAssets.filter((asset) => !this.collectIosCatalogImage(asset))
+        : mediaAssets;
+
     this.queue.push(
-      ...mediaAssets.map(
+      ...copiedAssets.map(
         (asset) => () =>
           this.copyAsset(
             path.join(outputPath, asset),
@@ -226,6 +312,80 @@ export class AssetsCopyProcessor {
         keepPath,
         `<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="${resources}" />\n`
       );
+    });
+  }
+
+  // Writes the collected images as image sets for `react-native-xcode.sh` to compile
+  // into `RNAssets.bundle`. This mirrors `saveAssets` in the React Native CLI.
+  enqueueIosAssetCatalog() {
+    const { assetCatalogDest, platform, logger } = this.config;
+    if (platform !== 'ios' || !assetCatalogDest) {
+      return;
+    }
+
+    const catalogDir = path.join(assetCatalogDest, iosAssetCatalogName);
+    const imageSets = [...this.iosCatalogImageSets];
+
+    this.queue.push(async () => {
+      try {
+        await this.filesystem.promises.stat(catalogDir);
+      } catch {
+        // Same message as the React Native CLI.
+        throw new Error(
+          `Could not find asset catalog '${iosAssetCatalogName}' in ${assetCatalogDest}. ` +
+            'Make sure to create it if it does not exist.'
+        );
+      }
+
+      // Drop image sets left by a previous build.
+      for (const entry of await this.filesystem.promises.readdir(catalogDir)) {
+        if (entry.endsWith('.imageset')) {
+          await this.filesystem.promises.rm(path.join(catalogDir, entry), {
+            recursive: true,
+            force: true,
+          });
+        }
+      }
+
+      for (const [name, images] of imageSets) {
+        const imageSetDir = path.join(catalogDir, `${name}.imageset`);
+        const files = selectIosCatalogImages(images).map((image) => ({
+          ...image,
+          filename: `${name}${image.scale === 1 ? '' : `@${image.scale}x`}.${image.extension}`,
+        }));
+
+        if (!images.some(({ scale }) => iosCatalogScales.includes(scale))) {
+          for (const file of files) {
+            logger.warn(
+              `Image "${name}" has no 1x, 2x or 3x variant; using ${path.basename(file.source)} ` +
+                `as its ${file.scale}x asset catalog rendition.`
+            );
+          }
+        }
+
+        await this.filesystem.promises.mkdir(imageSetDir, { recursive: true });
+        for (const file of files) {
+          const destination = path.join(imageSetDir, file.filename);
+          logger.debug(
+            'Adding image to asset catalog:',
+            file.source,
+            'as:',
+            destination
+          );
+          await this.filesystem.promises.copyFile(file.source, destination);
+        }
+        await this.filesystem.promises.writeFile(
+          path.join(imageSetDir, 'Contents.json'),
+          JSON.stringify({
+            images: files.map((file) => ({
+              filename: file.filename,
+              idiom: 'universal',
+              scale: `${file.scale}x`,
+            })),
+            info: { author: 'xcode', version: 1 },
+          })
+        );
+      }
     });
   }
 

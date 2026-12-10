@@ -144,6 +144,21 @@ test('configures the iOS Debug URL without disturbing Expo release loading', () 
   );
 });
 
+test('configures the Expo SDK 59 AppDelegate without the bridge sourceURL override', () => {
+  // Expo SDK 59 (React Native 0.89) dropped `sourceURL(for bridge:)` from its template.
+  const appDelegate = IOS_APP_DELEGATE.replace(
+    /\n {2}override func sourceURL\(for bridge: RCTBridge\) -> URL\? \{\n[^\n]*\n {2}\}\n/,
+    ''
+  );
+  assert.doesNotMatch(appDelegate, /sourceURL/);
+
+  const configured = configureIosAppDelegate(appDelegate, 'swift');
+
+  assert.match(configured, /forBundleRoot: "index"/);
+  assert.doesNotMatch(configured, /virtual-metro-entry/);
+  assert.match(configured, /Bundle\.main\.url\(forResource: "main"/);
+});
+
 test('configures iOS native templates with whitespace-only differences', () => {
   const appDelegate = IOS_APP_DELEGATE.replace(
     '    return RCTBundleURLProvider',

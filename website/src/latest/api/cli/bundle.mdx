@@ -69,6 +69,14 @@ File name where to store the sourcemap file for resulting bundle, ex. /tmp/group
 
 Directory name where to store assets referenced in the bundle.
 
+### `--asset-catalog-dest`
+
+- Type: `string`
+
+Directory with an `RNAssets.xcassets` asset catalog where to store iOS images referenced in the bundle. PNG and JPEG images go into the catalog as image sets instead of `--assets-dest`; other assets are still copied to `--assets-dest`.
+
+React Native 0.88+ passes this option from `react-native-xcode.sh` when the app sets `RCTUseAssetCatalog` in its `Info.plist`, which the React Native 0.89 template does by default.
+
 ### `--json`
 
 - Type: `string`

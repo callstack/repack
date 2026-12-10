@@ -17,11 +17,11 @@
 - (void *)runtime;
 @end
 
-#ifndef RCT_NEW_ARCH_ENABLED
-@interface RCTBridge (RCTTurboModule)
+// React Native 0.89 no longer declares `jsCallInvoker` in `RCTTurboModule.h`;
+// declare it ourselves on every version and architecture.
+@interface RCTBridge (RepackJSCallInvoker)
 - (std::shared_ptr<facebook::react::CallInvoker>)jsCallInvoker;
 @end
-#endif
 
 static NSURLSession * (^_urlSessionFactory)(void) = nil;
 static NSURLSession *_cachedURLSession = nil;

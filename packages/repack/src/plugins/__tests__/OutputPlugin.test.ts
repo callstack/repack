@@ -9,6 +9,11 @@ import {
 } from '@rspack/core';
 import RspackVirtualModulePlugin from 'rspack-plugin-virtual-module';
 import {
+  ASSET_CATALOG_DEST_ENV_KEY,
+  ASSETS_DEST_ENV_KEY,
+  BUNDLE_FILENAME_ENV_KEY,
+} from '../../env.js';
+import {
   OutputPlugin,
   type OutputPluginConfig,
 } from '../OutputPlugin/index.js';
@@ -273,6 +278,99 @@ describe('OutputPlugin', () => {
 
     it('should complete successfully when compilation succeeds', async () => {
       await testCompile('const x = {};');
+    });
+
+    describe('with an iOS asset catalog destination', () => {
+      const envKeys = [
+        BUNDLE_FILENAME_ENV_KEY,
+        ASSETS_DEST_ENV_KEY,
+        ASSET_CATALOG_DEST_ENV_KEY,
+      ];
+      let tempDir: string;
+
+      beforeEach(async () => {
+        tempDir = await fs.mkdtemp(
+          path.join(os.tmpdir(), 'output-plugin-catalog-test-')
+        );
+      });
+
+      afterEach(async () => {
+        for (const key of envKeys) delete process.env[key];
+        await fs.rm(tempDir, { recursive: true, force: true });
+      });
+
+      it('should put local images into the catalog and copy remote chunk images', async () => {
+        const appDir = path.join(tempDir, 'App.app');
+        const stagingDir = path.join(tempDir, 'rn-assets');
+        await fs.mkdir(path.join(stagingDir, 'RNAssets.xcassets'), {
+          recursive: true,
+        });
+        await fs.writeFile(
+          path.join(tempDir, 'index.js'),
+          "import logo from './logo@2x.png'; console.log(logo); import('./remote.js');"
+        );
+        await fs.writeFile(
+          path.join(tempDir, 'remote.js'),
+          "import icon from './icon.png'; console.log(icon);"
+        );
+        await fs.writeFile(path.join(tempDir, 'logo@2x.png'), 'logo');
+        await fs.writeFile(path.join(tempDir, 'icon.png'), 'icon');
+
+        // set by the `bundle` command from its CLI options
+        process.env[BUNDLE_FILENAME_ENV_KEY] = path.join(
+          appDir,
+          'main.jsbundle'
+        );
+        process.env[ASSETS_DEST_ENV_KEY] = appDir;
+        process.env[ASSET_CATALOG_DEST_ENV_KEY] = stagingDir;
+
+        const compiler = rspack({
+          context: tempDir,
+          mode: 'production',
+          devtool: false,
+          entry: './index.js',
+          output: {
+            filename: 'index.bundle',
+            chunkFilename: '[name].chunk.bundle',
+            path: path.join(tempDir, 'out'),
+          },
+          // Re.Pack names chunks, which OutputPlugin relies on to find the entry chunk
+          optimization: { chunkIds: 'named' },
+          module: {
+            rules: [
+              {
+                test: /\.png$/,
+                type: 'asset/resource',
+                generator: { filename: 'assets/[name][ext]' },
+              },
+            ],
+          },
+          plugins: [
+            new OutputPlugin({ context: tempDir, platform: 'ios', output: {} }),
+          ],
+        });
+        await new Promise<void>((resolve, reject) =>
+          compiler.run((error) => (error ? reject(error) : resolve()))
+        );
+
+        const catalogDir = path.join(stagingDir, 'RNAssets.xcassets');
+        expect(await fs.readdir(catalogDir)).toEqual(['logo.imageset']);
+        expect(
+          await fs.readFile(
+            path.join(catalogDir, 'logo.imageset/logo@2x.png'),
+            'utf-8'
+          )
+        ).toEqual('logo');
+        await expect(
+          fs.access(path.join(appDir, 'assets/logo@2x.png'))
+        ).rejects.toThrow();
+        expect(
+          await fs.readFile(
+            path.join(tempDir, 'build/outputs/ios/remotes/assets/icon.png'),
+            'utf-8'
+          )
+        ).toEqual('icon');
+      });
     });
   });
 });

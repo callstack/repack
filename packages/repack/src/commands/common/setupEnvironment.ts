@@ -1,4 +1,5 @@
 import {
+  ASSET_CATALOG_DEST_ENV_KEY,
   ASSETS_DEST_ENV_KEY,
   BUNDLE_FILENAME_ENV_KEY,
   NODE_ENV_KEY,
@@ -16,6 +17,7 @@ function setEnvVar(key: string, value: string | undefined): void {
 
 interface EnvironmentArgs {
   assetsDest?: string;
+  assetCatalogDest?: string;
   bundleOutput?: string;
   sourcemapOutput?: string;
   dev?: boolean;
@@ -28,6 +30,7 @@ export function setupEnvironment(args: EnvironmentArgs): void {
   setEnvVar(BUNDLE_FILENAME_ENV_KEY, args.bundleOutput);
   setEnvVar(SOURCEMAP_FILENAME_ENV_KEY, args.sourcemapOutput);
   setEnvVar(ASSETS_DEST_ENV_KEY, args.assetsDest);
+  setEnvVar(ASSET_CATALOG_DEST_ENV_KEY, args.assetCatalogDest);
 }
 
 export function setupRspackEnvironment(maxWorkers: string): void {
