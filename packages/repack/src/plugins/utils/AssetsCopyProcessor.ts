@@ -17,18 +17,25 @@ const iosCatalogImageRegExp =
 const iosCatalogScales = [1, 2, 3];
 
 interface IosCatalogImage {
+  // Emitted asset path, e.g. `assets/src/logo@2x.png`.
+  asset: string;
+  // The image this file is a rendition of, e.g. `src/logo.png`.
+  image: string;
   source: string;
   scale: number;
   extension: string;
 }
 
-// Image set name React Native derives from the asset path at runtime
-// (`RCTAssetCatalogNameForURL`), the same as `getAndroidResourceIdentifier`
-// from `@react-native/asset-utils` that the React Native CLI names image sets with.
+// Image set name React Native looks the image up by at runtime
+// (`RCTAssetCatalogNameForURL`): the path in precomposed (NFC) form, with `/`
+// encoded as `_`, A-Z lowercased and any other character outside a-z, 0-9 and
+// `_` dropped. For ASCII paths this is `getAndroidResourceIdentifier` from
+// `@react-native/asset-utils`, which the React Native CLI names image sets with.
 function getIosCatalogImageSetName(assetPath: string) {
   return assetPath
-    .toLowerCase()
+    .normalize('NFC')
     .replace(/\//g, '_')
+    .replace(/[A-Z]/g, (char) => char.toLowerCase())
     .replace(/[^a-z0-9_]/g, '');
 }
 
@@ -59,6 +66,7 @@ export class AssetsCopyProcessor {
   queue: Array<() => Promise<void>> = [];
   private readonly androidResources = new Set<string>();
   private readonly iosCatalogImageSets = new Map<string, IosCatalogImage[]>();
+  private readonly iosCatalogSources = new Set<string>();
 
   constructor(
     public readonly config: {
@@ -72,6 +80,7 @@ export class AssetsCopyProcessor {
        * Directory with an `RNAssets.xcassets` asset catalog, passed by React Native's
        * `react-native-xcode.sh` as `--asset-catalog-dest` when the app enables
        * `RCTUseAssetCatalog`. Images go into the catalog instead of `assetsDest`.
+       * Image sets already in the catalog are removed, as in the React Native CLI.
        */
       assetCatalogDest?: string;
       logger: {
@@ -82,26 +91,53 @@ export class AssetsCopyProcessor {
     private filesystem = fs
   ) {}
 
+  // Returns whether the asset is a catalog image. Catalog images are never
+  // copied to `assetsDest`: React Native does not look for them there.
   private collectIosCatalogImage(asset: string) {
-    const match = iosCatalogImageRegExp.exec(asset.replace(/\\/g, '/'));
+    const normalizedAsset = asset.replace(/\\/g, '/');
+    const match = iosCatalogImageRegExp.exec(normalizedAsset);
     if (!match) {
       return false;
     }
 
     const [, assetPath, scale, extension] = match;
+    const source = path.join(this.config.outputPath, asset);
+    // The same file can be emitted by more than one chunk.
+    if (this.iosCatalogSources.has(source)) {
+      return true;
+    }
+    this.iosCatalogSources.add(source);
+
     const name = getIosCatalogImageSetName(assetPath);
-    const images = this.iosCatalogImageSets.get(name) ?? [];
-    const image = {
-      source: path.join(this.config.outputPath, asset),
+    const image: IosCatalogImage = {
+      asset: normalizedAsset,
+      image: `${assetPath}.${extension}`,
+      source,
       scale: scale ? Number.parseFloat(scale) : 1,
       extension,
     };
-
-    // The same image can be emitted by more than one chunk.
-    if (!images.some(({ scale }) => scale === image.scale)) {
-      images.push(image);
+    const images = this.iosCatalogImageSets.get(name);
+    if (!images) {
+      this.iosCatalogImageSets.set(name, [image]);
+      return true;
     }
-    this.iosCatalogImageSets.set(name, images);
+
+    // React Native looks catalog images up by image set name alone, so an
+    // image set holds one file per scale of a single image.
+    const taken = images.find(
+      (other) => other.image !== image.image || other.scale === image.scale
+    );
+    if (taken) {
+      this.config.logger.warn(
+        `Images ${taken.asset} and ${image.asset} both map to ` +
+          `${taken.image === image.image ? `the ${image.scale}x rendition of ` : ''}` +
+          `asset catalog image set "${name}", so ${image.asset} is left out of the app. ` +
+          'Rename one of them.'
+      );
+      return true;
+    }
+
+    images.push(image);
     return true;
   }
 
@@ -330,6 +366,10 @@ export class AssetsCopyProcessor {
       try {
         await this.filesystem.promises.stat(catalogDir);
       } catch {
+        // Nothing to write, so the missing catalog loses no image.
+        if (imageSets.length === 0) {
+          return;
+        }
         // Same message as the React Native CLI.
         throw new Error(
           `Could not find asset catalog '${iosAssetCatalogName}' in ${assetCatalogDest}. ` +
@@ -337,7 +377,9 @@ export class AssetsCopyProcessor {
         );
       }
 
-      // Drop image sets left by a previous build.
+      // Drop image sets left by a previous build, as the React Native CLI does
+      // (`cleanAssetCatalog`). `react-native-xcode.sh` stages a new, empty
+      // catalog for each build, so it holds no image sets of the app's own.
       for (const entry of await this.filesystem.promises.readdir(catalogDir)) {
         if (entry.endsWith('.imageset')) {
           await this.filesystem.promises.rm(path.join(catalogDir, entry), {

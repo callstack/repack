@@ -75,7 +75,9 @@ Directory name where to store assets referenced in the bundle.
 
 Directory with an `RNAssets.xcassets` asset catalog where to store iOS images referenced in the bundle. PNG and JPEG images go into the catalog as image sets instead of `--assets-dest`; other assets are still copied to `--assets-dest`.
 
-React Native 0.88+ passes this option from `react-native-xcode.sh` when the app sets `RCTUseAssetCatalog` in its `Info.plist`, which the React Native 0.89 template does by default.
+React Native 0.88+ passes this option from `react-native-xcode.sh` when the app sets `RCTUseAssetCatalog` in its `Info.plist`, which the React Native 0.89 template does by default. The script creates an empty catalog in a staging directory for each build.
+
+Like the React Native CLI, the command removes the image sets already in the catalog before it adds the images, so do not point this option at a catalog with image sets of your own. Only images of local chunks go into the catalog, as it is compiled into the app; images of [remote chunks](/docs/features/code-splitting#local-vs-remote-chunks) are still copied next to the remote chunks.
 
 ### `--json`
 

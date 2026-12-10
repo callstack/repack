@@ -267,6 +267,70 @@ describe('AssetsCopyProcessor', () => {
         );
       });
 
+      it('should keep one image per image set and report the files left out', async () => {
+        const assets = [
+          'assets/src/logo.png',
+          'assets/src/logo@2x.png',
+          'assets/src/logo@1x.png',
+          'assets/src/logo.jpeg',
+          'assets/src/logo@3x.jpeg',
+        ];
+        write('/dist/src_Async_js.chunk.bundle', 'content of async chunk');
+        writeAssets(assets);
+
+        await bundleWithCatalog([
+          makeChunk('index.bundle', assets),
+          makeChunk(
+            'src_Async_js.chunk.bundle',
+            ['assets/src/logo.jpeg'],
+            false
+          ),
+        ]);
+
+        expect(fs.readdirSync(catalogDir)).toEqual(['src_logo.imageset']);
+        expect(
+          JSON.parse(read(`${catalogDir}/src_logo.imageset/Contents.json`))
+            .images
+        ).toEqual([
+          { filename: 'src_logo.png', idiom: 'universal', scale: '1x' },
+          { filename: 'src_logo@2x.png', idiom: 'universal', scale: '2x' },
+        ]);
+        expect(read(`${catalogDir}/src_logo.imageset/src_logo.png`)).toEqual(
+          'content of logo.png'
+        );
+        expect(fs.existsSync(`${appDir}/assets`)).toBe(false);
+        expect(catalogConfig.logger.warn.mock.calls).toEqual([
+          [
+            'Images assets/src/logo.png and assets/src/logo@1x.png both map to the 1x rendition of asset catalog image set "src_logo", so assets/src/logo@1x.png is left out of the app. Rename one of them.',
+          ],
+          [
+            'Images assets/src/logo.png and assets/src/logo.jpeg both map to asset catalog image set "src_logo", so assets/src/logo.jpeg is left out of the app. Rename one of them.',
+          ],
+          [
+            'Images assets/src/logo.png and assets/src/logo@3x.jpeg both map to asset catalog image set "src_logo", so assets/src/logo@3x.jpeg is left out of the app. Rename one of them.',
+          ],
+        ]);
+      });
+
+      it('should name image sets as React Native looks them up', async () => {
+        const assets = [
+          // Decomposed (NFD) "é", as some file systems store it.
+          'assets/src/café.png',
+          // "İ" lowercases to "i" and a combining dot in JavaScript.
+          'assets/src/İcon.png',
+          'assets/src/Photo-1.png',
+        ];
+        writeAssets(assets);
+
+        await bundleWithCatalog([makeChunk('index.bundle', assets)]);
+
+        expect(fs.readdirSync(catalogDir).sort()).toEqual([
+          'src_caf.imageset',
+          'src_con.imageset',
+          'src_photo1.imageset',
+        ]);
+      });
+
       it('should use and report the next larger variant when an image has no 1x, 2x or 3x variant', async () => {
         const assets = [
           'assets/src/icon@1.5x.png',
@@ -304,6 +368,22 @@ describe('AssetsCopyProcessor', () => {
         ).rejects.toThrow(
           "Could not find asset catalog 'RNAssets.xcassets' in /staging/rn-assets."
         );
+      });
+
+      it('should not need the asset catalog when there are no images', async () => {
+        vol.reset();
+        mkdirp('/dist');
+        write('/dist/index.bundle', 'content of index.bundle');
+        writeAssets(['assets/src/animation.gif']);
+
+        await bundleWithCatalog([
+          makeChunk('index.bundle', ['assets/src/animation.gif']),
+        ]);
+
+        expect(read(`${appDir}/assets/src/animation.gif`)).toEqual(
+          'content of animation.gif'
+        );
+        expect(fs.existsSync('/staging/rn-assets')).toBe(false);
       });
 
       it('should copy images as before without an asset catalog destination', async () => {
