@@ -67,6 +67,17 @@ export async function start(
 
   const platforms = args.platform ? [args.platform] : detectedPlatforms;
 
+  if (args.warmupPlatform) {
+    if (bundler !== 'rspack') {
+      throw new CLIError('--warmup-platform requires Rspack.');
+    }
+    if (!platforms.includes(args.warmupPlatform)) {
+      throw new CLIError(
+        `Cannot warm up unconfigured platform: ${args.warmupPlatform}`
+      );
+    }
+  }
+
   const configs = await makeCompilerConfig<ConfigurationObject>({
     args: args,
     bundler,
@@ -143,7 +154,11 @@ export async function start(
   }
 
   const { createServer } = await import('@callstack/repack-dev-server');
-  const { start: serverStart, stop } = await createServer({
+  const {
+    start: serverStart,
+    stop,
+    instance,
+  } = await createServer({
     options: {
       ...devServerOptions,
       rootDir: cliConfig.root,
@@ -152,31 +167,37 @@ export async function start(
     },
     delegate: (ctx) => {
       if (args.interactive) {
-        setupInteractions(
-          {
-            onReload() {
-              ctx.broadcastToMessageClients({ method: 'reload' });
+        const enableInteractions = () =>
+          setupInteractions(
+            {
+              onReload() {
+                ctx.broadcastToMessageClients({ method: 'reload' });
+              },
+              onOpenDevMenu() {
+                ctx.broadcastToMessageClients({ method: 'devMenu' });
+              },
+              onOpenDevTools() {
+                fetch(`${ctx.options.url}/open-debugger`, {
+                  method: 'POST',
+                }).catch(() => {
+                  ctx.log.warn('Failed to open React Native DevTools');
+                });
+              },
+              onAdbReverse() {
+                void runAdbReverse({
+                  port: ctx.options.port,
+                  logger: ctx.log,
+                  verbose: true,
+                });
+              },
             },
-            onOpenDevMenu() {
-              ctx.broadcastToMessageClients({ method: 'devMenu' });
-            },
-            onOpenDevTools() {
-              fetch(`${ctx.options.url}/open-debugger`, {
-                method: 'POST',
-              }).catch(() => {
-                ctx.log.warn('Failed to open React Native DevTools');
-              });
-            },
-            onAdbReverse() {
-              void runAdbReverse({
-                port: ctx.options.port,
-                logger: ctx.log,
-                verbose: true,
-              });
-            },
-          },
-          { logger: ctx.log }
-        );
+            { logger: ctx.log }
+          );
+        if (args.deferInteractions) {
+          args.deferInteractions(enableInteractions);
+        } else {
+          enableInteractions();
+        }
       }
 
       if (args.reversePort) {
@@ -258,8 +279,28 @@ export async function start(
     },
   });
 
+  if (compiler.activatePlatform) {
+    // A local run command can reuse this watcher without fetching a bundle.
+    instance.post<{ Params: { platform: string } }>(
+      '/api/warmup/:platform',
+      (request, reply) => {
+        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.ip)) {
+          return reply.code(403).send();
+        }
+        const { platform } = request.params;
+        if (!compiler.platforms.includes(platform)) {
+          return reply.code(404).send(`Unrecognized platform: ${platform}`);
+        }
+        compiler.activatePlatform?.(platform);
+        return reply.code(204).send();
+      }
+    );
+  }
   await serverStart();
   compiler.start();
+  if (args.warmupPlatform) {
+    compiler.activatePlatform?.(args.warmupPlatform);
+  }
 
   return {
     stop: async () => {
