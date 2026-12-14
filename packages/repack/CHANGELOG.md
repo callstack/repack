@@ -1,5 +1,15 @@
 # @callstack/repack
 
+## 5.5.1
+
+### Patch Changes
+
+- [#1542](https://github.com/callstack/repack/pull/1542) [`aaf4b82`](https://github.com/callstack/repack/commit/aaf4b82ce0536ee41773e40ebbdac1c6cc4679f5) Thanks [@whydidoo](https://github.com/whydidoo)! - Fix the `bundle` command failing with `unknown option '--asset-catalog-dest'` when an iOS app sets `RCTUseAssetCatalog` (React Native 0.88+, on by default in the React Native 0.89 template). PNG and JPEG images now go into the `RNAssets.xcassets` image sets React Native loads them from; other assets are still copied to `--assets-dest`. Builds without the option are unchanged.
+
+- [#1542](https://github.com/callstack/repack/pull/1542) [`aaf4b82`](https://github.com/callstack/repack/commit/aaf4b82ce0536ee41773e40ebbdac1c6cc4679f5) Thanks [@whydidoo](https://github.com/whydidoo)! - Fix the iOS `ScriptManager` build on React Native 0.89 with the New Architecture by declaring `jsCallInvoker` on `RCTBridge` in a Re.Pack category. React Native 0.89 removed the declaration from `RCTTurboModule.h`; older versions keep compiling unchanged.
+- Updated dependencies []:
+  - @callstack/repack-dev-server@5.5.1
+
 ## 5.5.0
 
 ### Minor Changes
