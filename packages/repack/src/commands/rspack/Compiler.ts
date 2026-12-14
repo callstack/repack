@@ -245,7 +245,7 @@ export class Compiler implements CompilerInterface {
     });
   }
 
-  private activatePlatform(platform: string) {
+  activatePlatform(platform: string) {
     if (!this.platforms.includes(platform)) {
       throw new CLIError(`Unrecognized platform: ${platform}`);
     }
