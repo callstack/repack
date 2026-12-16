@@ -59,3 +59,13 @@ jobs:
 
       - name: Test release notes
         run: pnpm test:release
+
+  test_ios_native:
+    name: iOS native tests
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # tag=v4.2.2
+
+      - name: Run code signing tests
+        run: swift test --package-path packages/repack/ios-tests

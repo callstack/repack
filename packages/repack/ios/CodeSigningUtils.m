@@ -69,95 +69,159 @@ static NSDictionary *_Nullable JSONObjectFromBase64URL(NSString *base64URL)
   return [object isKindOfClass:[NSDictionary class]] ? object : nil;
 }
 
-// Reads a DER tag-length header at `*offset`. On success, moves `*offset` to the
-// first content byte and stores the content length in `*length`.
-static BOOL ReadDERHeader(const uint8_t *bytes, NSUInteger size, NSUInteger *offset, uint8_t tag, NSUInteger *length)
+static const uint8_t kDERTagInteger = 0x02;
+static const uint8_t kDERTagBitString = 0x03;
+static const uint8_t kDERTagOctetString = 0x04;
+static const uint8_t kDERTagNull = 0x05;
+static const uint8_t kDERTagObjectIdentifier = 0x06;
+static const uint8_t kDERTagSequence = 0x30;
+
+// Reads the DER element starting at `*offset`: stores its tag and the range of
+// its content, and moves `*offset` past the element. Sequences are validated
+// recursively. Only the element types that occur in RSA public keys are accepted.
+static BOOL
+ReadDERElement(const uint8_t *bytes, NSUInteger size, NSUInteger *offset, uint8_t *tag, NSRange *content, int depth)
 {
   NSUInteger position = *offset;
-  if (position + 2 > size || bytes[position] != tag) {
+  if (position + 2 > size || depth > 8) {
     return NO;
   }
-  position += 1;
+  uint8_t elementTag = bytes[position++];
+  NSUInteger length = bytes[position++];
 
-  NSUInteger contentLength = bytes[position];
-  position += 1;
-  if (contentLength & 0x80) {
-    NSUInteger lengthBytes = contentLength & 0x7f;
-    if (lengthBytes == 0 || lengthBytes > sizeof(NSUInteger) || position + lengthBytes > size) {
+  switch (elementTag) {
+    case kDERTagInteger:
+    case kDERTagBitString:
+    case kDERTagOctetString:
+    case kDERTagObjectIdentifier:
+    case kDERTagSequence:
+      break;
+    case kDERTagNull:
+      // NULL has no content; like SwiftyRSA, skip its length byte without checking it
+      *tag = elementTag;
+      *content = NSMakeRange(position, 0);
+      *offset = position;
+      return YES;
+    default:
+      return NO;
+  }
+
+  if (length & 0x80) {
+    NSUInteger lengthBytes = length & 0x7f;
+    if (lengthBytes == 0 || lengthBytes > sizeof(uint32_t) || lengthBytes > size - position) {
       return NO;
     }
-    contentLength = 0;
+    length = 0;
     for (NSUInteger i = 0; i < lengthBytes; i++) {
-      contentLength = (contentLength << 8) | bytes[position + i];
+      length = (length << 8) | bytes[position + i];
     }
     position += lengthBytes;
   }
-
-  if (contentLength > size - position) {
+  if (length > size - position) {
     return NO;
   }
 
-  *offset = position;
-  *length = contentLength;
+  if (elementTag == kDERTagSequence) {
+    NSUInteger childOffset = position;
+    NSUInteger end = position + length;
+    while (childOffset < end) {
+      uint8_t childTag;
+      NSRange childContent;
+      if (!ReadDERElement(bytes, end, &childOffset, &childTag, &childContent, depth + 1)) {
+        return NO;
+      }
+    }
+  }
+
+  *tag = elementTag;
+  *content = NSMakeRange(position, length);
+  *offset = position + length;
   return YES;
 }
 
 // `SecKeyCreateWithData` expects a PKCS#1 RSAPublicKey. PEM files produced by
 // `openssl rsa -pubout` ("BEGIN PUBLIC KEY") wrap it in an X.509
 // SubjectPublicKeyInfo, which has to be stripped first.
+//
+// The rules mirror `SwiftyRSA.stripKeyHeader`, which this code replaced, so the
+// same keys are accepted and rejected as before.
 static NSData *_Nullable PKCS1DataFromPublicKeyData(NSData *keyData)
 {
-  static const uint8_t kTagInteger = 0x02;
-  static const uint8_t kTagBitString = 0x03;
-  static const uint8_t kTagSequence = 0x30;
-
   const uint8_t *bytes = keyData.bytes;
-  NSUInteger size = keyData.length;
   NSUInteger offset = 0;
-  NSUInteger length = 0;
-
-  if (!ReadDERHeader(bytes, size, &offset, kTagSequence, &length) || offset >= size) {
+  uint8_t rootTag;
+  NSRange root;
+  if (!ReadDERElement(bytes, keyData.length, &offset, &rootTag, &root, 0) || rootTag != kDERTagSequence) {
     return nil;
   }
 
+  BOOL onlyIntegers = YES;
+  uint8_t lastTag = 0;
+  NSRange last = NSMakeRange(0, 0);
+  NSUInteger childOffset = root.location;
+  while (childOffset < NSMaxRange(root)) {
+    if (!ReadDERElement(bytes, NSMaxRange(root), &childOffset, &lastTag, &last, 1)) {
+      return nil;
+    }
+    onlyIntegers = onlyIntegers && lastTag == kDERTagInteger;
+  }
+
   // RSAPublicKey ::= SEQUENCE { modulus INTEGER, publicExponent INTEGER }
-  if (bytes[offset] == kTagInteger) {
+  if (onlyIntegers) {
     return keyData;
   }
 
   // SubjectPublicKeyInfo ::= SEQUENCE { algorithm AlgorithmIdentifier, subjectPublicKey BIT STRING }
-  if (!ReadDERHeader(bytes, size, &offset, kTagSequence, &length)) {
-    return nil;
+  if (lastTag == kDERTagBitString && last.length >= 1) {
+    // first byte of a BIT STRING is the number of unused bits
+    return [keyData subdataWithRange:NSMakeRange(last.location + 1, last.length - 1)];
   }
-  offset += length;
-
-  if (!ReadDERHeader(bytes, size, &offset, kTagBitString, &length) || length < 1) {
-    return nil;
-  }
-  // first byte of a BIT STRING is the number of unused bits, always 0 for keys
-  if (bytes[offset] != 0x00) {
-    return nil;
+  if (lastTag == kDERTagOctetString) {
+    return [keyData subdataWithRange:last];
   }
 
-  return [keyData subdataWithRange:NSMakeRange(offset + 1, length - 1)];
+  return nil;
+}
+
+// Decodes the base64 body of a PEM file the way Swift's `Data(base64Encoded:options:)`
+// with `.ignoreUnknownCharacters` did for the previous implementation: characters
+// outside the base64 alphabet are skipped and decoding stops at the first padding
+// character, so anything after it is ignored.
+static NSData *_Nullable DataFromPEMBody(NSString *body)
+{
+  NSRange padding = [body rangeOfString:@"="];
+  NSString *encoded = padding.location == NSNotFound ? body : [body substringToIndex:padding.location];
+
+  NSCharacterSet *alphabet = [NSCharacterSet
+      characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"];
+  NSString *base64 = [[encoded componentsSeparatedByCharactersInSet:alphabet.invertedSet] componentsJoinedByString:@""];
+
+  // the body has to carry the padding it needs: none, "=" or "=="
+  NSString *expectedPadding = @[ @"", @"", @"==", @"=" ][base64.length % 4];
+  if (base64.length % 4 == 1) {
+    return nil;
+  }
+  if (expectedPadding.length > 0) {
+    if (padding.location == NSNotFound || ![[body substringFromIndex:padding.location] hasPrefix:expectedPadding]) {
+      return nil;
+    }
+    base64 = [base64 stringByAppendingString:expectedPadding];
+  }
+
+  return [[NSData alloc] initWithBase64EncodedString:base64 options:0];
 }
 
 static SecKeyRef _Nullable CreatePublicKeyFromPEM(NSString *pem) CF_RETURNS_RETAINED
 {
-  NSMutableString *base64 = [NSMutableString string];
-  for (NSString *line in [pem componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
-    NSString *trimmed = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-    if ([trimmed hasPrefix:@"-----BEGIN"] || [trimmed hasPrefix:@"-----END"]) {
+  NSMutableString *body = [NSMutableString string];
+  for (NSString *line in [pem componentsSeparatedByString:@"\n"]) {
+    if ([line hasPrefix:@"-----BEGIN"] || [line hasPrefix:@"-----END"]) {
       continue;
     }
-    [base64 appendString:trimmed];
-  }
-  if (base64.length == 0) {
-    return NULL;
+    [body appendString:line];
   }
 
-  NSData *decoded = [[NSData alloc] initWithBase64EncodedString:base64
-                                                        options:NSDataBase64DecodingIgnoreUnknownCharacters];
+  NSData *decoded = DataFromPEMBody(body);
   if (decoded == nil) {
     return NULL;
   }
