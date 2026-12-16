@@ -368,7 +368,7 @@ func application(
 
 ```objc
 // AppDelegate.mm
-#import <callstack_repack/callstack_repack-Swift.h> // or "ScriptManager.h"
+#import "ScriptManager.h"
 
 - (BOOL)application:(UIApplication *)application
     didFinishLaunchingWithOptions:(NSDictionary *)launchOptions

@@ -139,6 +139,9 @@
     "typescript": "catalog:",
     "webpack": "catalog:"
   },
+  "swiftpmConfig": {
+    "name": "callstack_repack"
+  },
   "codegenConfig": {
     "name": "RNScriptManagerSpec",
     "type": "modules",
