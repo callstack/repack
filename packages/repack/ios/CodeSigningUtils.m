@@ -283,6 +283,14 @@ static NSString *SHA256Hex(NSData *content)
     return nil;
   }
 
+  // use b64-encoded header and payload for signature verification
+  NSString *tokenWithoutSignature = [NSString stringWithFormat:@"%@.%@", parts[0], parts[1]];
+  NSData *message = [tokenWithoutSignature dataUsingEncoding:NSUTF8StringEncoding];
+  if (message == nil) {
+    CodeSigningFail(CodeSigningErrorTokenInvalid, error);
+    return nil;
+  }
+
   SecKeyRef key = CreatePublicKeyFromPEM(
       [publicKey stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]);
   if (key == NULL) {
@@ -290,26 +298,15 @@ static NSString *SHA256Hex(NSData *content)
     return nil;
   }
 
-  // use b64-encoded header and payload for signature verification
-  NSString *tokenWithoutSignature = [NSString stringWithFormat:@"%@.%@", parts[0], parts[1]];
-  NSData *message = [tokenWithoutSignature dataUsingEncoding:NSUTF8StringEncoding];
-
   // The algorithm is fixed to RS256 regardless of the `alg` header of the token.
-  Boolean verified = false;
-  if (message != nil) {
-    verified = SecKeyVerifySignature(
-        key,
-        kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256,
-        (__bridge CFDataRef)message,
-        (__bridge CFDataRef)signature,
-        NULL);
-  }
+  Boolean verified = SecKeyVerifySignature(
+      key,
+      kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256,
+      (__bridge CFDataRef)message,
+      (__bridge CFDataRef)signature,
+      NULL);
   CFRelease(key);
 
-  if (message == nil) {
-    CodeSigningFail(CodeSigningErrorTokenInvalid, error);
-    return nil;
-  }
   if (!verified) {
     CodeSigningFail(CodeSigningErrorTokenVerificationFailed, error);
     return nil;
