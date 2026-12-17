@@ -1,13 +1,7 @@
 #import "ScriptManager.h"
+#import "CodeSigningUtils.h"
 #import "ErrorCodes.h"
 #import "ScriptConfig.h"
-
-// make it work with use_frameworks!
-#if __has_include(<callstack_repack/callstack_repack-Swift.h>)
-#import <callstack_repack/callstack_repack-Swift.h>
-#else
-#import "callstack_repack-Swift.h"
-#endif
 
 #import <React/RCTBridge.h>
 #import <ReactCommon/CallInvoker.h>

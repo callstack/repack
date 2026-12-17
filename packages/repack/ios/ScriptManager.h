@@ -1,5 +1,12 @@
+#import <Foundation/Foundation.h>
+
 #ifdef RCT_NEW_ARCH_ENABLED
+// React Native's SwiftPM autolinking only exposes the namespaced path
+#if __has_include(<RNScriptManagerSpec/RNScriptManagerSpec.h>)
+#import <RNScriptManagerSpec/RNScriptManagerSpec.h>
+#else
 #import "RNScriptManagerSpec.h"
+#endif
 
 @interface ScriptManager : NSObject <NativeScriptManagerSpec>
 #else
