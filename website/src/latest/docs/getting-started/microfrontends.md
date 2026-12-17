@@ -40,3 +40,10 @@ Below you can find open source examples of how you can set up Re.Pack with micro
 
 - [Super App Showcase](https://github.com/callstack/super-app-showcase) – MFEs versioned using a custom script
 - [Zephyr Re.Pack Example](https://github.com/ZephyrCloudIO/zephyr-repack-example) – MFEs versioned using Zephyr Cloud
+
+## Community resources
+
+Projects maintained by the community:
+
+- [React Native Super App Patterns](https://github.com/suricato-co/react-native-super-app-patterns) – patterns for a super app with the host and each MFE in its own repository
+- [suricato-host](https://github.com/suricato-co/suricato-host) – CLI to run an MFE against the real host app from the MFE repository
