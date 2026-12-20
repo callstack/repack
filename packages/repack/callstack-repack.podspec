@@ -15,6 +15,8 @@ Pod::Spec.new do |s|
   s.source               = { :git => "https://github.com/callstack/repack.git", :tag => "#{s.version}" }
   s.source_files         = "ios/**/*.{h,m,mm}"
   s.static_framework     = true
+  # CodeSigningUtils.m calls into Security directly.
+  s.frameworks           = "Security"
 
   s.pod_target_xcconfig = { "DEFINES_MODULE" => "YES" }
 
