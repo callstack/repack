@@ -58,6 +58,7 @@
     "build:ts": "tsc -p tsconfig.build.json --emitDeclarationOnly",
     "build": "pnpm run build:js && pnpm run build:ts",
     "test": "jest",
+    "test:ios": "swift test --package-path ios-tests",
     "typecheck": "tsc --noEmit",
     "archive": "pnpm build && pnpm pack",
     "clang-format": "pnpm clang-format:ios && pnpm clang-format:android",
@@ -138,6 +139,9 @@
     "rspack-plugin-virtual-module": "^0.1.13",
     "typescript": "catalog:",
     "webpack": "catalog:"
+  },
+  "swiftpmConfig": {
+    "name": "callstack_repack"
   },
   "codegenConfig": {
     "name": "RNScriptManagerSpec",

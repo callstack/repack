@@ -24,9 +24,8 @@ PODS:
     - Yoga
   - boost (1.84.0):
     - ReactNativeDependencies
-  - callstack-repack (5.4.2):
+  - callstack-repack (5.5.1):
     - hermes-engine
-    - JWTDecode (~> 3.0.0)
     - RCTRequired
     - RCTTypeSafety
     - React-bridging
@@ -47,7 +46,6 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - SwiftyRSA (~> 1.7)
     - Yoga
   - DoubleConversion (1.1.6):
     - ReactNativeDependencies
@@ -62,7 +60,6 @@ PODS:
   - hermes-engine (260318099.0.4):
     - hermes-engine/Pre-built (= 260318099.0.4)
   - hermes-engine/Pre-built (260318099.0.4)
-  - JWTDecode (3.0.1)
   - RCT-Folly (2024.11.18.00):
     - RCT-Folly/Default (= 2024.11.18.00)
     - ReactNativeDependencies
@@ -1941,9 +1938,6 @@ PODS:
     - Yoga
   - SocketRocket (0.7.1):
     - ReactNativeDependencies
-  - SwiftyRSA (1.7.0):
-    - SwiftyRSA/ObjC (= 1.7.0)
-  - SwiftyRSA/ObjC (1.7.0)
   - Yoga (0.0.0):
     - React-Core-prebuilt
 
@@ -2041,11 +2035,6 @@ DEPENDENCIES:
   - RNScreens (from `../node_modules/react-native-screens`)
   - SocketRocket (from `build/rndeps-facades/SocketRocket`)
   - Yoga (from `build/rncore-facades/Yoga`)
-
-SPEC REPOS:
-  trunk:
-    - JWTDecode
-    - SwiftyRSA
 
 EXTERNAL SOURCES:
   AsyncStorage:
@@ -2237,14 +2226,13 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   AsyncStorage: d6deeca6c42d671c57f78abf400aad622f13bb75
   boost: 8502bfdc46e2804408af2e163049ece181009af4
-  callstack-repack: ebfa4cb27a5e13338196a774d8b8f707009e224e
+  callstack-repack: a219c35a892f4b2dcfd7d1509a50344565b99e7d
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
   fast_float: 7c925d1cebf8328d4018d061f49377e9f887e3b4
   FBLazyVector: fdebac2dfe9c53bca49f8218fbdf1e24e36c8be0
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: 82e398b5bff0e418fd1246e00069d4ec594ea60a
-  JWTDecode: 2eed97c2fa46ccaf3049a787004eedf0be474a87
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
   RCTDeprecation: e134f2a2c096a6450f5fcbbe949531f913a2ff04
   RCTRequired: f1a68295837ee8f91e112ed1b5694d12e7ff1784
@@ -2327,7 +2315,6 @@ SPEC CHECKSUMS:
   ReactTestApp-DevSupport: 92d3bc3acb9ddf9f90f96976add4577957be1d90
   RNScreens: 6d0d3b7819284dbf9f222899eb819f069fce4b8b
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
-  SwiftyRSA: 8c6dd1ea7db1b8dc4fb517a202f88bb1354bc2c6
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
 PODFILE CHECKSUM: 16a059e985a55bc49163512a311428a48f715334
