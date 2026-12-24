@@ -23,15 +23,21 @@ jest.mock('execa');
 
 jest.mock('../HermesBytecodePlugin/utils/composeSourceMaps');
 
-// Run jobs in the test process: worker processes are covered by HermesWorkerPool.test.ts.
+const mockPoolCreated = jest.fn();
+const mockPoolClosed = jest.fn();
+
+// Run jobs in the test process: worker processes are covered by hermesWorker.test.ts.
 jest.mock('../HermesBytecodePlugin/utils/HermesWorkerPool', () => {
   const { runHermesJob } = jest.requireActual(
     '../HermesBytecodePlugin/utils/runHermesJob'
   );
   return {
     HermesWorkerPool: class {
+      constructor(options: object) {
+        mockPoolCreated(options);
+      }
       run = runHermesJob;
-      close() {}
+      close = mockPoolClosed;
     },
   };
 });
@@ -241,6 +247,32 @@ describe('HermesBytecodePlugin', () => {
       path.join('output/path/', 'b.chunk.bundle'),
       path.join('output/path/', 'b.chunk.bundle'),
     ]);
+  });
+
+  it('passes maxWorkers to the pool and closes it, also when a job fails', async () => {
+    const pluginInstance = new HermesBytecodePlugin({
+      enabled: true,
+      test: /\.bundle$/,
+      reactNativePath: 'path/to/react-native',
+      hermesCLIPath: 'path/to/hermesc',
+      maxWorkers: 3,
+    });
+    jest.mocked(fs.promises.access).mockResolvedValue();
+
+    pluginInstance.apply(compilerMock as unknown as Compiler);
+    const [, afterEmit] = compilerMock.hooks.afterEmit.tapPromise.mock.calls[0];
+
+    emitAssets(['a.chunk.bundle']);
+    await afterEmit();
+    expect(mockPoolCreated).toHaveBeenLastCalledWith({ maxWorkers: 3 });
+    expect(mockPoolClosed).toHaveBeenCalledTimes(1);
+
+    jest.mocked(execa).mockImplementationOnce(() => {
+      throw new Error('hermesc failed');
+    });
+    emitAssets(['a.chunk.bundle']);
+    await expect(afterEmit()).rejects.toThrow('hermesc failed');
+    expect(mockPoolClosed).toHaveBeenCalledTimes(2);
   });
 
   describe('getHermesCLIPath', () => {

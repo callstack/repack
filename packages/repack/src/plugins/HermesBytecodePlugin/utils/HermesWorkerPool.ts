@@ -31,7 +31,8 @@ export interface HermesWorkerPoolOptions {
  * parent's page table. Starting hermesc for every chunk from a bundler using several GB
  * gets very slow. The workers are small, so starting hermesc from them is cheap.
  *
- * Workers are only started when there's a job, so a fully cached build starts none.
+ * Workers are only started when there's a job, so a build that emits no matching assets
+ * starts none.
  */
 export class HermesWorkerPool {
   readonly maxWorkers: number;
@@ -46,8 +47,7 @@ export class HermesWorkerPool {
 
   constructor({ maxWorkers, forkWorker }: HermesWorkerPoolOptions = {}) {
     this.maxWorkers = maxWorkers ?? getAvailableParallelism();
-    this.forkWorker =
-      forkWorker ?? (() => fork(path.join(__dirname, 'hermesWorker.js')));
+    this.forkWorker = forkWorker ?? forkHermesWorker;
   }
 
   /** Queues a job and resolves once a worker has finished it. */
@@ -92,14 +92,25 @@ export class HermesWorkerPool {
 
   private dispatch() {
     while (!this.closed && this.queue.length > 0) {
-      const worker = this.idleWorkers.pop() ?? this.startWorker();
+      let worker: ChildProcess | undefined;
+      try {
+        worker = this.idleWorkers.pop() ?? this.startWorker();
+      } catch (error) {
+        // Some spawn errors, like ENOMEM, are thrown instead of emitted.
+        const { job, reject } = this.queue.shift()!;
+        reject(createWorkerError('Hermes worker failed', job, error as Error));
+        continue;
+      }
+
       if (!worker) {
         return;
       }
 
       const pendingJob = this.queue.shift()!;
       this.running.set(pendingJob.job.id, { ...pendingJob, worker });
-      worker.send(pendingJob.job);
+      // There's no IPC channel when the process couldn't be started because of too many
+      // open files. The `error` event that follows rejects the job.
+      worker.send?.(pendingJob.job);
     }
   }
 
@@ -160,12 +171,7 @@ export class HermesWorkerPool {
     for (const [id, runningJob] of this.running) {
       if (runningJob.worker === worker) {
         this.running.delete(id);
-        runningJob.reject(
-          new Error(
-            `[RepackHermesBytecodePlugin] ${reason} while compiling ` +
-              `${runningJob.job.bundlePath}${error ? `. Reason:\n${error}` : ''}`
-          )
-        );
+        runningJob.reject(createWorkerError(reason, runningJob.job, error));
       }
     }
 
@@ -174,11 +180,26 @@ export class HermesWorkerPool {
   }
 }
 
+function forkHermesWorker() {
+  return fork(path.join(__dirname, 'hermesWorker.js'), [], {
+    // With the bundler's `--inspect-brk`, workers would wait for a debugger forever.
+    execArgv: process.execArgv.filter((arg) => !arg.startsWith('--inspect')),
+  });
+}
+
+function createWorkerError(reason: string, job: HermesJob, error?: Error) {
+  return new Error(
+    `[RepackHermesBytecodePlugin] ${reason} while compiling ${job.bundlePath}` +
+      (error ? `. Reason:\n${error}` : '')
+  );
+}
+
 function createClosedError() {
   return new Error('[RepackHermesBytecodePlugin] Hermes worker pool is closed');
 }
 
 function getAvailableParallelism() {
-  // `os.availableParallelism` respects CPU quotas in containers, but needs Node 18.14.
-  return os.availableParallelism?.() ?? os.cpus().length;
+  // `os.availableParallelism` needs Node 18.14, and only respects CPU quotas in containers
+  // on recent Node versions. `os.cpus` can be empty when `/proc` isn't available.
+  return os.availableParallelism?.() ?? Math.max(1, os.cpus().length);
 }

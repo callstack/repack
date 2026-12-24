@@ -88,7 +88,9 @@ Use this to force enable `compareBeforeEmit` Rspack/webpack's output option.
 - Type: `number`
 - Default: number of available CPUs
 
-How many assets are compiled in parallel. Each one runs in a separate worker process, so this is also the maximum number of `hermesc` processes running at the same time.
+How many assets are compiled in parallel. Each one runs in a separate worker process, so this is also the maximum number of `hermesc` processes each plugin instance runs at the same time.
+
+Older Node versions don't take a container's CPU limit into account and use the CPU count of the host instead. If your CI runs in a container with limited CPU or memory, set this to a lower number.
 
 ## Example
 

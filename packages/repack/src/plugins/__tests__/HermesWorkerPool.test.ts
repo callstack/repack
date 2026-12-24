@@ -1,5 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import os from 'node:os';
 import { HermesWorkerPool } from '../HermesBytecodePlugin/utils/HermesWorkerPool.js';
 
 class FakeWorker extends EventEmitter {
@@ -46,6 +47,10 @@ function job(bundlePath: string) {
 }
 
 describe('HermesWorkerPool', () => {
+  it('uses one worker per available CPU by default', () => {
+    expect(new HermesWorkerPool().maxWorkers).toBe(os.availableParallelism());
+  });
+
   it('starts workers on demand, up to maxWorkers', () => {
     const { pool, workers } = createPool(2);
     expect(workers).toHaveLength(0);
@@ -118,11 +123,59 @@ describe('HermesWorkerPool', () => {
       /Hermes worker failed.*a\.bundle.*spawn EAGAIN/s
     );
 
+    expect(workers[0].kill).toHaveBeenCalledTimes(1);
+
     // The exit that follows the error must not affect the new worker.
     workers[0].emit('exit', null, 'SIGTERM');
     expect(workers).toHaveLength(2);
     workers[1].finish();
     await expect(queued).resolves.toEqual({ composedSourceMap: true });
+  });
+
+  it('rejects the job when starting its worker throws', async () => {
+    const pool = new HermesWorkerPool({
+      maxWorkers: 1,
+      forkWorker: () => {
+        throw new Error('spawn ENOMEM');
+      },
+    });
+
+    await expect(pool.run(job('a.bundle'))).rejects.toThrow(
+      /Hermes worker failed.*a\.bundle.*spawn ENOMEM/s
+    );
+  });
+
+  it('rejects queued jobs when a lost worker cannot be replaced', async () => {
+    const worker = new FakeWorker();
+    const forkWorker = jest
+      .fn()
+      .mockReturnValueOnce(worker)
+      .mockImplementation(() => {
+        throw new Error('spawn ENOMEM');
+      });
+    const pool = new HermesWorkerPool({ maxWorkers: 1, forkWorker });
+    const lost = pool.run(job('a.bundle'));
+    const queued = pool.run(job('b.bundle'));
+
+    // Must not throw: nothing can catch an error thrown in an event listener.
+    worker.emit('exit', null, 'SIGKILL');
+
+    await expect(lost).rejects.toThrow(/signal SIGKILL.*a\.bundle/s);
+    await expect(queued).rejects.toThrow(/b\.bundle.*spawn ENOMEM/s);
+  });
+
+  it('reports the spawn error of a worker without an IPC channel', async () => {
+    const { send: _, ...events } = new FakeWorker();
+    const worker = Object.assign(new EventEmitter(), events);
+    const pool = new HermesWorkerPool({
+      maxWorkers: 1,
+      forkWorker: () => worker as unknown as ChildProcess,
+    });
+
+    const failing = pool.run(job('a.bundle'));
+    worker.emit('error', new Error('spawn EMFILE'));
+
+    await expect(failing).rejects.toThrow(/a\.bundle.*spawn EMFILE/s);
   });
 
   it('reports the signal and the asset when a worker is killed', async () => {
