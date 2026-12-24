@@ -36,8 +36,12 @@ export const composeSourceMaps = async ({
   const composedSourceMapPath = packagerMapPath + '.composed';
 
   try {
+    // With pnpm `react-native` is a symlink and its dependencies are next to the real
+    // package. `require.resolve` doesn't follow symlinks in `paths`.
     const { composeSourceMaps: compose } = require(
-      require.resolve('metro-source-map', { paths: [reactNativePath] })
+      require.resolve('metro-source-map', {
+        paths: [fs.realpathSync(reactNativePath)],
+      })
     ) as { composeSourceMaps: (maps: SourceMap[]) => SourceMap };
 
     const [packagerMap, compilerMap] = await Promise.all([
