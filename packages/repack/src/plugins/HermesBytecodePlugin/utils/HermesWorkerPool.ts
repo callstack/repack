@@ -1,6 +1,6 @@
 import { type ChildProcess, fork } from 'node:child_process';
-import os from 'node:os';
 import path from 'node:path';
+import { getMaxWorkers } from '../../../helpers/getMaxWorkers.js';
 import type { HermesJob, HermesJobResult } from './runHermesJob.js';
 
 type WorkerMessage =
@@ -17,7 +17,7 @@ interface PendingJob {
  * {@link HermesWorkerPool} options.
  */
 export interface HermesWorkerPoolOptions {
-  /** Maximum number of worker processes. Defaults to the number of available CPUs. */
+  /** Maximum number of worker processes. By default derived from available CPU cores. */
   maxWorkers?: number;
 
   /** Starts a worker process. Defaults to forking `hermesWorker.js`. */
@@ -46,7 +46,8 @@ export class HermesWorkerPool {
   private closed = false;
 
   constructor({ maxWorkers, forkWorker }: HermesWorkerPoolOptions = {}) {
-    this.maxWorkers = maxWorkers ?? getAvailableParallelism();
+    // The bundler only waits for the workers, so it doesn't need a core for itself.
+    this.maxWorkers = maxWorkers ?? getMaxWorkers({ reservedCores: 0 });
     this.forkWorker = forkWorker ?? forkHermesWorker;
   }
 
@@ -196,10 +197,4 @@ function createWorkerError(reason: string, job: HermesJob, error?: Error) {
 
 function createClosedError() {
   return new Error('[RepackHermesBytecodePlugin] Hermes worker pool is closed');
-}
-
-function getAvailableParallelism() {
-  // `os.availableParallelism` needs Node 18.14, and only respects CPU quotas in containers
-  // on recent Node versions. `os.cpus` can be empty when `/proc` isn't available.
-  return os.availableParallelism?.() ?? Math.max(1, os.cpus().length);
 }

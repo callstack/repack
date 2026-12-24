@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import os from 'node:os';
+import { getMaxWorkers } from '../../helpers/index.js';
 import { HermesWorkerPool } from '../HermesBytecodePlugin/utils/HermesWorkerPool.js';
 
 class FakeWorker extends EventEmitter {
@@ -47,8 +47,10 @@ function job(bundlePath: string) {
 }
 
 describe('HermesWorkerPool', () => {
-  it('uses one worker per available CPU by default', () => {
-    expect(new HermesWorkerPool().maxWorkers).toBe(os.availableParallelism());
+  it('derives maxWorkers from available CPU cores by default', () => {
+    expect(new HermesWorkerPool().maxWorkers).toBe(
+      getMaxWorkers({ reservedCores: 0 })
+    );
   });
 
   it('starts workers on demand, up to maxWorkers', () => {

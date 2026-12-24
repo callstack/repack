@@ -6,7 +6,8 @@ import { promisify } from 'node:util';
 import { transformFileSync } from '@babel/core';
 
 const packagePath = path.join(__dirname, '../../..');
-const utilsPath = path.join(__dirname, '../HermesBytecodePlugin/utils');
+const sourcePath = path.join(packagePath, 'src');
+const sourceDirs = ['helpers', 'plugins/HermesBytecodePlugin/utils'];
 
 // Stands in for hermesc: `-out` gets the bundle prefixed with `bytecode:`.
 const hermesc = `#!/bin/sh
@@ -20,7 +21,7 @@ printf 'bytecode:%s' "$(cat "$1")" > "$out"
 
 // Only exits by itself once every worker has exited.
 const bundler = `
-const { HermesWorkerPool } = require('./utils/HermesWorkerPool.js');
+const { HermesWorkerPool } = require('./plugins/HermesBytecodePlugin/utils/HermesWorkerPool.js');
 const [hermesCLIPath, ...bundlePaths] = process.argv.slice(2);
 const pool = new HermesWorkerPool({ maxWorkers: 2 });
 
@@ -47,15 +48,23 @@ describe('hermesWorker', () => {
     fs.writeFileSync(path.join(dir, 'bundler.js'), bundler);
 
     // Workers are separate Node processes, which can't run the TypeScript sources.
-    fs.mkdirSync(path.join(dir, 'utils'));
-    for (const file of fs.readdirSync(utilsPath)) {
-      const { code } = transformFileSync(path.join(utilsPath, file), {
-        cwd: packagePath,
-      })!;
-      fs.writeFileSync(
-        path.join(dir, 'utils', file.replace(/\.ts$/, '.js')),
-        code!
-      );
+    for (const sourceDir of sourceDirs) {
+      fs.mkdirSync(path.join(dir, sourceDir), { recursive: true });
+
+      for (const file of fs.readdirSync(path.join(sourcePath, sourceDir))) {
+        if (!file.endsWith('.ts')) {
+          continue;
+        }
+
+        const { code } = transformFileSync(
+          path.join(sourcePath, sourceDir, file),
+          { cwd: packagePath }
+        )!;
+        fs.writeFileSync(
+          path.join(dir, sourceDir, file.replace(/\.ts$/, '.js')),
+          code!
+        );
+      }
     }
   });
 

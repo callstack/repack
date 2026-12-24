@@ -38,7 +38,7 @@ export interface HermesBytecodePluginConfig {
   /**
    * Maximum number of assets compiled at the same time, each in its own worker process.
    *
-   * Defaults to the number of available CPUs.
+   * By default derived from available CPU cores.
    */
   maxWorkers?: number;
 }
