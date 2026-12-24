@@ -1,5 +1,16 @@
 # @callstack/repack
 
+## 5.6.0
+
+### Minor Changes
+
+- [#1551](https://github.com/callstack/repack/pull/1551) [`7bdb026`](https://github.com/callstack/repack/commit/7bdb02662c820018c002e2ff02a8168ed0a59160) Thanks [@emanueleperuffo](https://github.com/emanueleperuffo)! - Fix `HermesBytecodePlugin` being very slow on Linux with many chunks. The plugin started `hermesc` and a Node process for every chunk directly from the bundler. On Linux, Node starts a process by forking the bundler, and every fork copies its page table, so each start gets slower the more memory the bundler uses. Chunks are now compiled in a pool of small worker processes, as many as fit the available CPU cores by default, and source maps are composed in the worker instead of in a separate Node process. Use the new `maxWorkers` option to change the number of workers.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @callstack/repack-dev-server@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes
