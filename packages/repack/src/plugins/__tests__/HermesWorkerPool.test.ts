@@ -7,7 +7,11 @@ class FakeWorker extends EventEmitter {
   send = jest.fn((job: { id: number; bundlePath: string }) => {
     this.jobs.push(job);
   });
-  disconnect = jest.fn();
+  connected = true;
+  disconnect = jest.fn(() => {
+    this.connected = false;
+  });
+  kill = jest.fn();
 
   finish(result = { composedSourceMap: true }) {
     const { id } = this.jobs.shift()!;
@@ -101,6 +105,58 @@ describe('HermesWorkerPool', () => {
     expect(workers).toHaveLength(2);
     workers[1].finish();
     await expect(queued).resolves.toEqual({ composedSourceMap: true });
+  });
+
+  it('rejects the running job when its worker fails and replaces the worker', async () => {
+    const { pool, workers } = createPool(1);
+
+    const lost = pool.run(job('a.bundle'));
+    const queued = pool.run(job('b.bundle'));
+
+    workers[0].emit('error', new Error('spawn EAGAIN'));
+    await expect(lost).rejects.toThrow(
+      /Hermes worker failed.*a\.bundle.*spawn EAGAIN/s
+    );
+
+    // The exit that follows the error must not affect the new worker.
+    workers[0].emit('exit', null, 'SIGTERM');
+    expect(workers).toHaveLength(2);
+    workers[1].finish();
+    await expect(queued).resolves.toEqual({ composedSourceMap: true });
+  });
+
+  it('reports the signal and the asset when a worker is killed', async () => {
+    const { pool, workers } = createPool(1);
+    const lost = pool.run(job('a.bundle'));
+
+    workers[0].emit('exit', null, 'SIGKILL');
+
+    await expect(lost).rejects.toThrow(/signal SIGKILL.*a\.bundle/s);
+  });
+
+  it('does not reuse an idle worker that disconnected', async () => {
+    const { pool, workers } = createPool(1);
+    const first = pool.run(job('a.bundle'));
+    workers[0].finish();
+    await first;
+
+    workers[0].connected = false;
+    workers[0].emit('disconnect');
+    pool.run(job('b.bundle'));
+
+    expect(workers).toHaveLength(2);
+    expect(workers[0].send).toHaveBeenCalledTimes(1);
+    expect(workers[1].send).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips workers that are already disconnected on close', () => {
+    const { pool, workers } = createPool(1);
+    pool.run(job('a.bundle')).catch(() => {});
+    workers[0].connected = false;
+
+    pool.close();
+
+    expect(workers[0].disconnect).not.toHaveBeenCalled();
   });
 
   it('disconnects every worker on close', () => {

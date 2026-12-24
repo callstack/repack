@@ -9,11 +9,17 @@ import { type HermesJob, runHermesJob } from './runHermesJob.js';
 process.on('message', async ({ id, ...job }: HermesJob & { id: number }) => {
   try {
     const result = await runHermesJob(job);
-    process.send?.({ id, result });
+    reply({ id, result });
   } catch (error) {
-    process.send?.({ id, error: (error as Error).message });
+    reply({ id, error: (error as Error).message });
   }
 });
+
+function reply(message: object) {
+  // When another job fails, the pool closes while this one is still running. Without a
+  // callback, the failed send would crash the worker and print a stack trace.
+  process.send?.(message, undefined, undefined, () => {});
+}
 
 // Don't stay around after the build ends or crashes.
 process.on('disconnect', () => process.exit(0));

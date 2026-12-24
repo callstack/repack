@@ -81,7 +81,10 @@ export class HermesWorkerPool {
     this.queue = [];
 
     for (const worker of this.workers) {
-      worker.disconnect();
+      // Disconnecting twice emits an `error`.
+      if (worker.connected) {
+        worker.disconnect();
+      }
     }
     this.workers.clear();
     this.idleWorkers = [];
@@ -126,26 +129,48 @@ export class HermesWorkerPool {
       this.dispatch();
     });
 
-    worker.on('exit', (code) => {
+    worker.on('exit', (code, signal) => {
+      this.removeWorker(
+        worker,
+        `Hermes worker exited with ${signal ? `signal ${signal}` : `code ${code}`}`
+      );
+    });
+
+    // Emitted when the worker can't be started or a job can't be sent to it. Without a
+    // listener it would crash the bundler.
+    worker.on('error', (error) => {
+      worker.kill();
+      this.removeWorker(worker, 'Hermes worker failed', error);
+    });
+
+    // The process can outlive its IPC channel for a moment, don't give it more jobs.
+    worker.on('disconnect', () => {
       this.workers.delete(worker);
       this.idleWorkers = this.idleWorkers.filter((idle) => idle !== worker);
-
-      for (const [id, runningJob] of this.running) {
-        if (runningJob.worker === worker) {
-          this.running.delete(id);
-          runningJob.reject(
-            new Error(
-              `[RepackHermesBytecodePlugin] Hermes worker exited with code ${code}`
-            )
-          );
-        }
-      }
-
-      // Replace the lost worker for jobs that are still queued.
-      this.dispatch();
     });
 
     return worker;
+  }
+
+  /** Forgets a lost worker and rejects the job it was running. */
+  private removeWorker(worker: ChildProcess, reason: string, error?: Error) {
+    this.workers.delete(worker);
+    this.idleWorkers = this.idleWorkers.filter((idle) => idle !== worker);
+
+    for (const [id, runningJob] of this.running) {
+      if (runningJob.worker === worker) {
+        this.running.delete(id);
+        runningJob.reject(
+          new Error(
+            `[RepackHermesBytecodePlugin] ${reason} while compiling ` +
+              `${runningJob.job.bundlePath}${error ? `. Reason:\n${error}` : ''}`
+          )
+        );
+      }
+    }
+
+    // Replace the lost worker for jobs that are still queued.
+    this.dispatch();
   }
 }
 
