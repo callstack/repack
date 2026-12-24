@@ -83,6 +83,17 @@ Use this to specify the path to the React Native package. If not specified, the 
 
 Use this to force enable `compareBeforeEmit` Rspack/webpack's output option.
 
+### maxWorkers
+
+- Type: `number`
+- Default: derived from available CPU cores
+
+How many assets are compiled in parallel. Each one runs in a separate worker process, so this is also the maximum number of `hermesc` processes each plugin instance runs at the same time.
+
+By default, nearly every core is used on small machines and about half of them on large ones, for example 4 workers with 4 cores, 8 with 10 and 33 with 64.
+
+Older Node versions don't take a container's CPU limit into account and use the CPU count of the host instead. If your CI runs in a container with limited CPU or memory, set this to a lower number.
+
 ## Example
 
 ```js title="rspack.config.cjs"

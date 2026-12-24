@@ -1,6 +1,6 @@
 import packageJson from '../../package.json';
 import { VERBOSE_ENV_KEY } from '../env.js';
-import { CLIError, isTruthyEnv } from '../helpers/index.js';
+import { CLIError, getMaxWorkers, isTruthyEnv } from '../helpers/index.js';
 import {
   ConsoleReporter,
   composeReporters,
@@ -13,7 +13,6 @@ import { makeCompilerConfig } from './common/config/makeCompilerConfig.js';
 import {
   fetchSourceMapFromBundle,
   getDevMiddleware,
-  getMaxWorkers,
   getMimeType,
   openRemoteStackFrame,
   parseUrl,
