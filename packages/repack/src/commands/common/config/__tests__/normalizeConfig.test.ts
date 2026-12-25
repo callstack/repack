@@ -81,6 +81,21 @@ describe('normalizeConfig', () => {
       );
     });
 
+    it('should use https in devServer public path when the server runs over https', () => {
+      const config = {
+        devServer: {
+          host: 'example.com',
+          port: 3000,
+          server: { type: 'https', options: { key: 'key', cert: 'cert' } },
+        },
+        output: { publicPath: 'DEV_SERVER_PUBLIC_PATH' },
+      } as ConfigurationObject;
+      const normalized = normalizeConfig(config, 'ios');
+      expect(normalized.output?.publicPath).toBe(
+        'https://example.com:3000/ios/'
+      );
+    });
+
     it('should keep custom publicPath unchanged', () => {
       const config = {
         output: { publicPath: 'http://localhost:8081' },
