@@ -74,19 +74,8 @@ class CodeSigningUtils {
             return signedJWT.jwtClaimsSet.claims
         }
 
-        private fun getPublicKeyFromStringsIfExist(
-                context: Context
-        ): String? {
-            val packageName: String = context.packageName
-            val resId: Int =
-                    context.resources.getIdentifier("RepackPublicKey", "string", packageName)
-            if (resId != 0) {
-                return context.getString(resId).ifEmpty {
-                    null
-                }
-            }
-            return null
-        }
+        private fun getPublicKeyFromStrings(context: Context): String? =
+                context.getString(R.string.RepackPublicKey).ifEmpty { null }
 
         fun verifyBundle(
                 context: Context, token: String?, fileContent: ByteArray?, stringPublicKey: String?
@@ -95,7 +84,7 @@ class CodeSigningUtils {
                 throw Exception("The bundle verification failed because no token for the bundle was found.")
             }
 
-            val resolvedPublicKey = stringPublicKey ?: getPublicKeyFromStringsIfExist(context)
+            val resolvedPublicKey = stringPublicKey ?: getPublicKeyFromStrings(context)
                     ?: throw Exception("The bundle verification failed because PublicKey was not found in the bundle. Make sure you've added the PublicKey to the res/values/strings.xml under RepackPublicKey key.")
 
             val publicKey = parsePublicKey(resolvedPublicKey)
