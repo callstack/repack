@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { getCliOverrides } from '../getCliOverrides.js';
 
 describe('getCliOverrides', () => {
@@ -89,27 +92,28 @@ describe('getCliOverrides', () => {
       });
     });
 
-    it('should include https server config when https is enabled', () => {
-      expect(
-        getCliOverrides({
-          args: {
-            host: 'localhost',
-            port: 8081,
-            https: true,
-            key: '/path/to/key.pem',
-            cert: '/path/to/cert.pem',
-          },
-          command: 'start',
-        })
-      ).toEqual({
+    it('should read key and cert files when https is enabled', () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repack-https-'));
+      const key = path.join(dir, 'key.pem');
+      const cert = path.join(dir, 'cert.pem');
+      fs.writeFileSync(key, 'key content');
+      fs.writeFileSync(cert, 'cert content');
+
+      const overrides = getCliOverrides({
+        args: { host: 'localhost', port: 8081, https: true, key, cert },
+        command: 'start',
+      });
+      fs.rmSync(dir, { recursive: true });
+
+      expect(overrides).toEqual({
         devServer: {
           port: 8081,
           host: 'localhost',
           server: {
             type: 'https',
             options: {
-              key: '/path/to/key.pem',
-              cert: '/path/to/cert.pem',
+              key: Buffer.from('key content'),
+              cert: Buffer.from('cert content'),
             },
           },
         },

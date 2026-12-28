@@ -1,4 +1,5 @@
 import { customizeArray, mergeWithCustomize } from 'webpack-merge';
+import { getDevServerProtocol } from '../../../helpers/index.js';
 import type { ConfigurationObject } from '../../types.js';
 
 function normalizeDevServerHost(host?: string): string | undefined {
@@ -27,6 +28,7 @@ function normalizeOutputPath(
 function normalizePublicPath(
   publicPath: string,
   platform: string,
+  protocol: string,
   host?: string,
   port?: number
 ): string {
@@ -36,7 +38,7 @@ function normalizePublicPath(
   }
 
   if (publicPath === 'DEV_SERVER_PUBLIC_PATH') {
-    return `http://${host}:${port}/${platform}/`;
+    return `${protocol}://${host}:${port}/${platform}/`;
   }
 
   return publicPath.replaceAll('[platform]', platform);
@@ -85,6 +87,7 @@ export function normalizeConfig<C extends ConfigurationObject>(
       publicPath: normalizePublicPath(
         config.output.publicPath,
         platform,
+        getDevServerProtocol(config.devServer?.server),
         normalizedConfig.devServer?.host ?? config.devServer?.host,
         normalizedConfig.devServer?.port ?? config.devServer?.port
       ),

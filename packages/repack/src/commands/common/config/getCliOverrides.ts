@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import type {
   BundleArguments,
@@ -37,8 +38,10 @@ export function getCliOverrides<C extends ConfigurationObject>(
         ? {
             type: 'https',
             options: {
-              key: startArgs.key,
-              cert: startArgs.cert,
+              key: startArgs.key ? fs.readFileSync(startArgs.key) : undefined,
+              cert: startArgs.cert
+                ? fs.readFileSync(startArgs.cert)
+                : undefined,
             },
           }
         : undefined,

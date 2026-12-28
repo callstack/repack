@@ -18,7 +18,7 @@ class DevServerClient {
 
   constructor() {
     const initSocket = () => {
-      const address = `ws://${getDevServerLocation().host}/__client`;
+      const address = `${getDevServerLocation().webSocketOrigin}/__client`;
       this.socket = new WebSocket(address);
 
       const onClose = (event: Event) => {
