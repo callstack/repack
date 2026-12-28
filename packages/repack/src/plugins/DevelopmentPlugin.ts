@@ -1,5 +1,4 @@
 import path from 'node:path';
-import type { DevServerOptions } from '@callstack/repack-dev-server';
 import type {
   EntryNormalized,
   Plugins,
@@ -7,7 +6,11 @@ import type {
 } from '@rspack/core';
 import ReactRefreshPlugin from '@rspack/plugin-react-refresh';
 import type { Compiler as WebpackCompiler } from 'webpack';
-import { isRspackCompiler, moveElementBefore } from '../helpers/index.js';
+import {
+  getDevServerProtocol,
+  isRspackCompiler,
+  moveElementBefore,
+} from '../helpers/index.js';
 
 const [reactRefreshEntryPath, reactRefreshPath, refreshUtilsPath] =
   ReactRefreshPlugin.deprecated_runtimePaths;
@@ -75,18 +78,6 @@ export class DevelopmentPlugin {
     return entrypoints.filter(Boolean);
   }
 
-  private getProtocolType(devServer: DevServerOptions) {
-    if (typeof devServer.server === 'string') {
-      return devServer.server;
-    }
-
-    if (typeof devServer.server?.type === 'string') {
-      return devServer.server.type;
-    }
-
-    return 'http';
-  }
-
   apply(compiler: RspackCompiler): void;
   apply(compiler: WebpackCompiler): void;
 
@@ -104,7 +95,7 @@ export class DevelopmentPlugin {
     const host = compiler.options.devServer.host;
     const port = compiler.options.devServer.port;
     // @ts-expect-error: devServertypes here are not being overridden properly
-    const protocol = this.getProtocolType(compiler.options.devServer);
+    const protocol = getDevServerProtocol(compiler.options.devServer.server);
     const platform = this.config.platform ?? (compiler.options.name as string);
 
     new compiler.webpack.DefinePlugin({

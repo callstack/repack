@@ -1,4 +1,5 @@
 import { customizeArray, mergeWithCustomize } from 'webpack-merge';
+import { getDevServerProtocol } from '../../../helpers/index.js';
 import type { ConfigurationObject } from '../../types.js';
 
 function normalizeDevServerHost(host?: string): string | undefined {
@@ -12,15 +13,6 @@ function normalizeDevServerHost(host?: string): string | undefined {
     default:
       return host;
   }
-}
-
-function getDevServerProtocol(
-  server: NonNullable<ConfigurationObject['devServer']>['server']
-) {
-  // dev server falls back to HTTP when HTTPS options are missing
-  return typeof server === 'object' && server.type === 'https' && server.options
-    ? 'https'
-    : 'http';
 }
 
 function normalizeOutputPath(

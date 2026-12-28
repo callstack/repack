@@ -6,6 +6,7 @@ const location = {
   pathname: '/',
   port: __PUBLIC_PORT__,
   protocol: __PUBLIC_PROTOCOL__,
+  webSocketOrigin: `${__PUBLIC_PROTOCOL__ === 'https' ? 'wss' : 'ws'}://${__PUBLIC_HOST__}:${__PUBLIC_PORT__}`,
 };
 
 type DevServerLocation = typeof location;

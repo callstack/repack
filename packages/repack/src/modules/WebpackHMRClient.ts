@@ -28,7 +28,7 @@ class HMRClient {
       hideLoadingView: () => void;
     }
   ) {
-    this.url = `ws://${getDevServerLocation().host}/__hmr`;
+    this.url = `${getDevServerLocation().webSocketOrigin}/__hmr`;
     this.socket = new WebSocket(this.url);
 
     console.debug('[HMRClient] Connecting...', {
