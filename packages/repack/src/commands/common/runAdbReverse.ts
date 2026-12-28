@@ -22,10 +22,10 @@ function parseAdbError(error: unknown) {
   return message.trim();
 }
 
-async function executeAdbCommand(command: string, logger: Logger) {
-  const adbPath = getAdbPath();
+async function executeAdbCommand(args: string[], logger: Logger) {
+  const command = args.join(' ');
   try {
-    const result = await execa.command(`${adbPath} ${command}`);
+    const result = await execa(getAdbPath(), args);
     logger.debug(`[ADB] "adb ${command}" executed successfully.`);
     return result;
   } catch (error) {
@@ -37,7 +37,7 @@ async function executeAdbCommand(command: string, logger: Logger) {
 
 async function waitForDevice(logger: Logger) {
   try {
-    await executeAdbCommand('wait-for-device', logger);
+    await executeAdbCommand(['wait-for-device'], logger);
   } catch (error) {
     const message = (error as Error).message;
     // Ignore the error if there are multiple devices/emulators
@@ -51,15 +51,15 @@ async function waitForDevice(logger: Logger) {
 
 async function reversePort(port: number, device: string, logger: Logger) {
   await executeAdbCommand(
-    `-s ${device} reverse tcp:${port} tcp:${port}`,
+    ['-s', device, 'reverse', `tcp:${port}`, `tcp:${port}`],
     logger
   );
 }
 
 async function getDevices(logger: Logger): Promise<string[]> {
-  const { stdout } = await executeAdbCommand('devices', logger);
+  const { stdout } = await executeAdbCommand(['devices'], logger);
   const devices = stdout
-    .split('\n')
+    .split(/\r?\n/)
     .slice(1)
     .map((line) => line.split('\t')[0])
     .filter(Boolean);
@@ -85,10 +85,21 @@ export async function runAdbReverse({
       await waitForDevice(logger);
     }
     const devices = await getDevices(logger);
+    let failed = false;
     for (const device of devices) {
-      await reversePort(port, device, logger);
+      try {
+        await reversePort(port, device, logger);
+      } catch (error) {
+        // one unavailable device (e.g. unauthorized) shouldn't stop the others
+        failed = true;
+        if (verbose) {
+          logger.warn(
+            `[ADB] port reverse failed for ${device}: "${(error as Error).message}"`
+          );
+        }
+      }
     }
-    if (verbose) {
+    if (verbose && !failed) {
       logger.info('[ADB] port reverse success');
     }
   } catch (error) {
