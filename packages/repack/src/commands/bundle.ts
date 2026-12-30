@@ -1,8 +1,7 @@
-import { CLIError } from '../helpers/index.js';
+import { CLIError, getMaxWorkers } from '../helpers/index.js';
 import { detectBundler } from './common/config/detectBundler.js';
 import { makeCompilerConfig } from './common/config/makeCompilerConfig.js';
 import {
-  getMaxWorkers,
   normalizeStatsOptions,
   resetPersistentCache,
   setupEnvironment,
