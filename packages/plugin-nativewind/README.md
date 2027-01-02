@@ -91,6 +91,6 @@ Like the project? ⚛️ [Join the team](https://callstack.com/careers/?utm_camp
 [npm-downloads-badge]: https://img.shields.io/npm/dm/@callstack/repack?style=for-the-badge
 [npm-downloads]: https://www.npmjs.com/package/@callstack/repack
 [prs-welcome-badge]: https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=for-the-badge
-[prs-welcome]: ./CONTRIBUTING.md
+[prs-welcome]: ../../CONTRIBUTING.md
 [chat-badge]: https://img.shields.io/discord/426714625279524876.svg?style=for-the-badge
 [chat]: https://discord.gg/Q4yr2rTWYF
